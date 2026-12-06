@@ -20,6 +20,7 @@ import ch.kidsplayer.ui.home.HomeScreen
 import ch.kidsplayer.ui.night.NightScreen
 import ch.kidsplayer.ui.parents.ParentScreen
 import ch.kidsplayer.ui.parents.PinPad
+import ch.kidsplayer.ui.theme.tileColor
 import ch.kidsplayer.ui.player.PlayerScreen
 
 @Composable
@@ -43,7 +44,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                         is Screen.Player -> PlayerScreen(
                             state = player,
                             fallbackCover = tiles.firstOrNull { it.item.id == s.item.id }?.cover,
-                            accentHex = s.item.color,
+                            accent = tileColor(s.item),
                             onTogglePause = vm::togglePause,
                             onNext = vm::next,
                             onPrevious = vm::previous,

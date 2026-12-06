@@ -20,6 +20,10 @@ val NightSky = Color(0xFF141933)
 
 val TilePalette = listOf(Sun, Peach, Mint, Sky, Lavender)
 
+/** Farbe einer Kachel: aus der Config, sonst stabil aus der ID – gleich in Übersicht und Player. */
+fun tileColor(item: ch.kidsplayer.config.ContentItem): Color =
+    parseHexColor(item.color) ?: TilePalette[(item.id.hashCode() and 0x7fffffff) % TilePalette.size]
+
 private val KidsColors = lightColorScheme(
     primary = Plum,
     onPrimary = Color.White,

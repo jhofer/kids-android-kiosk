@@ -48,22 +48,19 @@ import ch.kidsplayer.ui.common.rememberClickThrottle
 import ch.kidsplayer.ui.theme.Mint
 import ch.kidsplayer.ui.theme.Peach
 import ch.kidsplayer.ui.theme.Plum
-import ch.kidsplayer.ui.theme.Sky
-import ch.kidsplayer.ui.theme.parseHexColor
 import coil3.compose.AsyncImage
 
 @Composable
 fun PlayerScreen(
     state: PlayerUiState,
     fallbackCover: Any?,
-    accentHex: String?,
+    accent: Color,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onHome: () -> Unit,
 ) {
     val throttle = rememberClickThrottle(600)
-    val accent = parseHexColor(accentHex) ?: Sky
     val musicAvailable = state.connection == ConnectionStatus.CONNECTED
 
     BoxWithConstraints(Modifier.fillMaxSize().background(accent.copy(alpha = 0.18f))) {

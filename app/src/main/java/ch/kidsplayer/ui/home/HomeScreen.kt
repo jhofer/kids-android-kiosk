@@ -35,7 +35,7 @@ import ch.kidsplayer.config.ContentItem
 import ch.kidsplayer.ui.common.MusicSleeping
 import ch.kidsplayer.ui.common.guard
 import ch.kidsplayer.ui.common.rememberClickThrottle
-import ch.kidsplayer.ui.theme.TilePalette
+import ch.kidsplayer.ui.theme.tileColor
 import ch.kidsplayer.ui.theme.parseHexColor
 import coil3.compose.AsyncImage
 
@@ -66,7 +66,7 @@ fun HomeScreen(tiles: List<Tile>, onTileClick: (ContentItem) -> Unit) {
             items(tiles, key = { it.item.id }) { tile ->
                 CoverTile(
                     tile = tile,
-                    fallbackColor = TilePalette[(tile.item.id.hashCode() and 0x7fffffff) % TilePalette.size],
+                    fallbackColor = tileColor(tile.item),
                     onClick = throttle.guard { onTileClick(tile.item) },
                 )
             }
