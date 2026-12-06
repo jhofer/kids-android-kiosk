@@ -4,8 +4,10 @@ import android.app.Application
 import ch.kidsplayer.config.ConfigRepository
 import ch.kidsplayer.data.CoverCache
 import ch.kidsplayer.data.SettingsStore
-import ch.kidsplayer.player.FakeMusicPlayer
-import ch.kidsplayer.player.MusicPlayer
+import ch.kidsplayer.player.SpotifyConnector
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +24,12 @@ class AppContainer(val app: Application) {
         readBundled = { app.assets.open("default-config.json").bufferedReader().use { it.readText() } },
         coverCache = coverCache,
     )
-    val musicPlayer: MusicPlayer = FakeMusicPlayer()
+    val musicPlayer = SpotifyConnector(
+        context = app,
+        clientId = BuildConfig.SPOTIFY_CLIENT_ID,
+        redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
+        scope = appScope,
+    )
 }
 
 class KidsPlayerApp : Application() {
@@ -32,5 +39,10 @@ class KidsPlayerApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Verbindung zu Spotify halten, solange der Prozess lebt; beim Zurückkehren in den
+        // Vordergrund sicherstellen, dass sie steht (connect() ist idempotent).
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = container.musicPlayer.connect()
+        })
     }
 }

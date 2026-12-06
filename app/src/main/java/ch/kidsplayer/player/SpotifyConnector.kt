@@ -1,0 +1,235 @@
+package ch.kidsplayer.player
+
+import android.content.Context
+import android.util.Log
+import com.spotify.android.appremote.api.ConnectionParams
+import com.spotify.android.appremote.api.Connector
+import com.spotify.android.appremote.api.SpotifyAppRemote
+import com.spotify.android.appremote.api.error.AuthenticationFailedException
+import com.spotify.android.appremote.api.error.CouldNotFindSpotifyApp
+import com.spotify.android.appremote.api.error.NotLoggedInException
+import com.spotify.android.appremote.api.error.UnsupportedFeatureVersionException
+import com.spotify.android.appremote.api.error.UserNotAuthorizedException
+import com.spotify.protocol.client.Subscription
+import com.spotify.protocol.types.Image
+import com.spotify.protocol.types.PlayerState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Verbindung zur Spotify-App über das App Remote SDK.
+ *
+ * - [connect] / [disconnect] werden an den Lebenszyklus der App gekoppelt.
+ * - Bricht die Verbindung ab, wird automatisch mit exponentiellem Backoff neu verbunden.
+ * - Der Zustand wird als [StateFlow] bereitgestellt; die UI zeigt bei Problemen nur ein Symbol.
+ *
+ * Alle SDK-Callbacks kommen auf dem Main-Thread; [scope] muss ebenfalls Main sein.
+ */
+class SpotifyConnector(
+    context: Context,
+    private val clientId: String,
+    private val redirectUri: String,
+    private val scope: CoroutineScope,
+) : MusicPlayer {
+
+    private val appContext = context.applicationContext
+    private val _state = MutableStateFlow(PlayerUiState())
+    override val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    private var remote: SpotifyAppRemote? = null
+    private var playerStateSub: Subscription<PlayerState>? = null
+    private var reconnectJob: Job? = null
+    private var connecting = false
+    private var wanted = false
+    private var pendingPlayUri: String? = null
+    private var lastImageUri: String? = null
+    private val backoff = ReconnectBackoff()
+
+    private val connected: SpotifyAppRemote?
+        get() = remote?.takeIf { it.isConnected }
+
+    override fun connect() {
+        wanted = true
+        if (connected != null || connecting || reconnectJob?.isActive == true) return
+        doConnect()
+    }
+
+    /** Sofort neu verbinden (z. B. nach erneuter Autorisierung im Elternbereich). */
+    fun reconnectNow() {
+        reconnectJob?.cancel()
+        reconnectJob = null
+        backoff.reset()
+        dropRemote()
+        wanted = true
+        doConnect()
+    }
+
+    override fun disconnect() {
+        wanted = false
+        reconnectJob?.cancel()
+        reconnectJob = null
+        dropRemote()
+    }
+
+    private fun doConnect() {
+        if (clientId.isBlank()) {
+            markUnavailable("SPOTIFY_CLIENT_ID fehlt in local.properties")
+            return
+        }
+        if (!SpotifyAppRemote.isSpotifyInstalled(appContext)) {
+            markUnavailable("Spotify-App ist nicht installiert")
+            scheduleReconnect()
+            return
+        }
+        connecting = true
+        _state.update {
+            it.copy(connection = if (backoff.attempt == 0) ConnectionStatus.CONNECTING else ConnectionStatus.RECONNECTING)
+        }
+        val params = ConnectionParams.Builder(clientId)
+            .setRedirectUri(redirectUri)
+            // Keine Spotify-Dialoge vor dem Kind – die Autorisierung macht der Elternbereich.
+            .showAuthView(false)
+            .build()
+
+        SpotifyAppRemote.connect(appContext, params, object : Connector.ConnectionListener {
+            override fun onConnected(spotifyAppRemote: SpotifyAppRemote) {
+                connecting = false
+                if (!wanted) {
+                    SpotifyAppRemote.disconnect(spotifyAppRemote)
+                    return
+                }
+                Log.i(TAG, "Verbunden mit Spotify")
+                remote = spotifyAppRemote
+                backoff.reset()
+                _state.update { it.copy(connection = ConnectionStatus.CONNECTED, problem = null) }
+                subscribePlayerState(spotifyAppRemote)
+                pendingPlayUri?.let { uri ->
+                    pendingPlayUri = null
+                    play(uri)
+                }
+            }
+
+            override fun onFailure(error: Throwable) {
+                // Wird sowohl bei fehlgeschlagenem Verbindungsaufbau als auch bei späterem
+                // Verbindungsverlust aufgerufen.
+                connecting = false
+                Log.w(TAG, "Spotify-Verbindung fehlgeschlagen/verloren", error)
+                dropRemote()
+                handleFailure(error)
+            }
+        })
+    }
+
+    private fun handleFailure(error: Throwable) {
+        when (error) {
+            is NotLoggedInException, is UserNotAuthorizedException, is AuthenticationFailedException ->
+                markUnavailable("Spotify-Autorisierung nötig (Elternbereich → Spotify neu autorisieren)")
+            is CouldNotFindSpotifyApp -> markUnavailable("Spotify-App nicht gefunden")
+            is UnsupportedFeatureVersionException -> markUnavailable("Spotify-App ist zu alt – bitte aktualisieren")
+            is UnsupportedOperationException -> {
+                // Stub-Build ohne SDK – Reconnect sinnlos.
+                markUnavailable(error.message ?: "Spotify SDK fehlt")
+                return
+            }
+            else -> _state.update {
+                it.copy(connection = ConnectionStatus.RECONNECTING, problem = error.message ?: error.javaClass.simpleName)
+            }
+        }
+        // Auch bei "dauerhaften" Fehlern langsam weiter probieren – z. B. wenn Spotify gerade
+        // aktualisiert wird oder die Eltern nebenher autorisieren.
+        scheduleReconnect()
+    }
+
+    private fun scheduleReconnect() {
+        if (!wanted || reconnectJob?.isActive == true) return
+        val wait = backoff.nextDelayMs()
+        Log.i(TAG, "Reconnect in ${wait}ms (Versuch ${backoff.attempt})")
+        reconnectJob = scope.launch {
+            delay(wait)
+            reconnectJob = null
+            if (wanted && connected == null && !connecting) doConnect()
+        }
+    }
+
+    private fun markUnavailable(reason: String) {
+        _state.update { it.copy(connection = ConnectionStatus.UNAVAILABLE, problem = reason) }
+    }
+
+    private fun dropRemote() {
+        playerStateSub?.cancel()
+        playerStateSub = null
+        remote?.let { SpotifyAppRemote.disconnect(it) }
+        remote = null
+        lastImageUri = null
+    }
+
+    private fun subscribePlayerState(r: SpotifyAppRemote) {
+        val sub = r.playerApi.subscribeToPlayerState()
+        sub.setEventCallback { ps -> onPlayerState(r, ps) }
+        sub.setErrorCallback { t -> Log.w(TAG, "PlayerState-Abo Fehler", t) }
+        playerStateSub = sub
+    }
+
+    private fun onPlayerState(r: SpotifyAppRemote, ps: PlayerState) {
+        val track = ps.track
+        _state.update {
+            it.copy(
+                trackTitle = track?.name,
+                artist = track?.artist?.name,
+                isPaused = ps.isPaused,
+            )
+        }
+        val imageUri = track?.imageUri
+        if (imageUri != null && imageUri.raw != lastImageUri) {
+            lastImageUri = imageUri.raw
+            val call = r.imagesApi.getImage(imageUri, Image.Dimension.LARGE)
+            call.setResultCallback { bitmap -> _state.update { s -> s.copy(cover = bitmap) } }
+            call.setErrorCallback { t -> Log.w(TAG, "Cover nicht geladen", t) }
+        }
+    }
+
+    // --- Steuerung -------------------------------------------------------------------------
+
+    override fun play(uri: String) {
+        val r = connected
+        if (r == null) {
+            // Wunsch merken und abspielen, sobald die Verbindung steht.
+            pendingPlayUri = uri
+            connect()
+            return
+        }
+        _state.update { it.copy(cover = null) }
+        lastImageUri = null
+        r.playerApi.play(uri).setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
+    }
+
+    override fun pause() {
+        connected?.playerApi?.pause()
+    }
+
+    override fun resume() {
+        connected?.playerApi?.resume()
+    }
+
+    override fun togglePause() {
+        if (_state.value.isPaused) resume() else pause()
+    }
+
+    override fun next() {
+        connected?.playerApi?.skipNext()
+    }
+
+    override fun previous() {
+        connected?.playerApi?.skipPrevious()
+    }
+
+    private companion object {
+        const val TAG = "SpotifyConnector"
+    }
+}

@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Paket-Sichtbarkeit (Android 11+): Spotify-App muss gefunden werden. -->
+    <queries>
+        <package android:name="com.spotify.music" />
+    </queries>
+
     <application
         android:name=".KidsPlayerApp"
         android:allowBackup="false"
@@ -25,6 +30,24 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Browser-Fallback der Spotify Auth Library: Redirect-URI (aus local.properties) muss hier landen.
+            Die Activity kommt aus der Auth-AAR; wir ergänzen nur den Intent-Filter.
+        -->
+        <activity
+            android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"
+            android:exported="true"
+            tools:node="merge">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="${redirectHost}"
+                    android:scheme="${redirectScheme}" />
             </intent-filter>
         </activity>
     </application>

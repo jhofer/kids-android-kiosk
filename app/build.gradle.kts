@@ -85,6 +85,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
+    // Spotify: App Remote SDK (lokales AAR-Modul) + Auth Library (Maven Central)
+    implementation(project(":libs:spotify-app-remote"))
+    implementation(libs.spotify.auth)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

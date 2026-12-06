@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "KidsPlayer"
 include(":app")
+include(":libs:spotify-app-remote")
