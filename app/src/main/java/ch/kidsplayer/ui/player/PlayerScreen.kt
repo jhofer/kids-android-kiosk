@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import ch.kidsplayer.R
 import ch.kidsplayer.player.ConnectionStatus
 import ch.kidsplayer.player.PlayerUiState
@@ -158,23 +159,32 @@ private fun Controls(
     onToggleRepeat: () -> Unit,
     onHome: () -> Unit,
 ) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BigRoundButton(Icons.Rounded.SkipPrevious, stringResource(R.string.cd_previous), onPrevious,
-                container = Mint, size = 100.dp, enabled = enabled)
-            BigRoundButton(
-                if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                stringResource(if (isPaused) R.string.cd_play else R.string.cd_pause),
-                onTogglePause, container = Peach, size = 140.dp, enabled = enabled,
-            )
-            BigRoundButton(Icons.Rounded.SkipNext, stringResource(R.string.cd_next), onNext,
-                container = Mint, size = 100.dp, enabled = enabled)
+    BoxWithConstraints(modifier) {
+    // Wenig Höhe (Querformat auf kleinen Handys): kleinerer Abstand und Play-Knopf.
+    val compact = maxHeight < 300.dp
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Schmale Geräte (z. B. 312 dp nutzbar): Knöpfe schrumpfen bis aufs Minimum (96 dp),
+            // damit nichts abgeschnitten wird.
+            val (side, fullCenter) = controlSizes(maxWidth)
+            val center = if (compact) fullCenter.coerceAtMost(116.dp) else fullCenter
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BigRoundButton(Icons.Rounded.SkipPrevious, stringResource(R.string.cd_previous), onPrevious,
+                    container = Mint, size = side, enabled = enabled)
+                BigRoundButton(
+                    if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    stringResource(if (isPaused) R.string.cd_play else R.string.cd_pause),
+                    onTogglePause, container = Peach, size = center, enabled = enabled,
+                )
+                BigRoundButton(Icons.Rounded.SkipNext, stringResource(R.string.cd_next), onNext,
+                    container = Mint, size = side, enabled = enabled)
+            }
         }
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(if (compact) 12.dp else 28.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -193,4 +203,13 @@ private fun Controls(
             BigRoundButton(Icons.Rounded.Home, stringResource(R.string.cd_home), onHome, container = Plum, size = 100.dp)
         }
     }
+    }
+}
+
+/** Grössen für Zurück/Play/Vor: ideal 100/140/100 dp, bei wenig Platz kleiner, aber nie unter 96 dp. */
+internal fun controlSizes(width: Dp): Pair<Dp, Dp> {
+    val gaps = 16.dp
+    val side = ((width - gaps) * (100f / 340f)).coerceIn(96.dp, 100.dp)
+    val center = (width - gaps - side * 2).coerceIn(96.dp, 140.dp)
+    return side to center
 }
