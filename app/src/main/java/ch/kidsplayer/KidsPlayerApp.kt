@@ -7,6 +7,7 @@ import ch.kidsplayer.data.SettingsStore
 import ch.kidsplayer.data.SpotifyTokenStore
 import ch.kidsplayer.kiosk.KioskManager
 import ch.kidsplayer.player.ParentalControls
+import ch.kidsplayer.player.AlbumTrackIndex
 import ch.kidsplayer.player.BluetoothAudio
 import ch.kidsplayer.player.NotAuthorizedException
 import ch.kidsplayer.player.SpotifyConnector
@@ -54,6 +55,7 @@ class AppContainer(val app: Application) {
     )
     val kiosk = KioskManager(app, MainActivity::class.java)
     val bluetooth = BluetoothAudio(app, appScope)
+    val albumTracks by lazy { AlbumTrackIndex(spotifyWebApi) }
     val parentalControls = ParentalControls(
         scope = appScope,
         settings = settings.settings,

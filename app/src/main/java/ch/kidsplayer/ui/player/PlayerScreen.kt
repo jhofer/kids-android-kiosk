@@ -30,6 +30,9 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,8 @@ fun PlayerScreen(
     state: PlayerUiState,
     fallbackCover: Any?,
     accent: Color,
+    /** z. B. "3/22" – nur bei Alben, sonst null. */
+    trackPosition: String? = null,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -74,6 +79,17 @@ fun PlayerScreen(
                     MusicSleeping(iconSize = 140.dp)
                 } else {
                     CoverImage(state, fallbackCover)
+                    if (trackPosition != null) {
+                        Text(
+                            trackPosition,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                                .clip(RoundedCornerShape(50)).background(Plum.copy(alpha = 0.75f))
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }

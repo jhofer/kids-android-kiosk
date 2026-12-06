@@ -1,6 +1,7 @@
 package ch.kidsplayer.ui
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -13,11 +14,13 @@ import ch.kidsplayer.data.PinHasher
 import ch.kidsplayer.data.Settings
 import ch.kidsplayer.player.PlayerUiState
 import ch.kidsplayer.player.BtState
+import ch.kidsplayer.player.TrackPosition
 import ch.kidsplayer.player.SpotifyAuth
 import ch.kidsplayer.ui.home.Tile
 import ch.kidsplayer.ui.parents.ParentActions
 import ch.kidsplayer.ui.parents.ParentUiState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +29,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,6 +56,7 @@ sealed interface UiEvent {
     data object OpenBluetoothSettings : UiEvent
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
@@ -73,6 +80,23 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val player: StateFlow<PlayerUiState> = c.musicPlayer.state
+
+    /** "3/22": Position des laufenden Titels, nur wenn ein Album gewählt wurde. */
+    val trackPosition: StateFlow<TrackPosition?> = combine(_screen, player) { s, p ->
+        val item = (s as? Screen.Player)?.item
+        if (item != null && item.spotifyUri == p.albumUri && p.trackUri != null) Triple(p.albumUri, p.trackUri, p.trackTitle) else null
+    }.distinctUntilChanged().mapLatest { key ->
+        key?.let { (album, track, name) ->
+            runCatching { c.albumTracks.position(album, track, name) }
+                .onFailure { Log.w("MainViewModel", "Titelnummer nicht ermittelt", it) }.getOrNull()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Inhalte/Playlist werden gerade geladen (Ziehen-Anzeige in der Übersicht). */
+    val contentLoading: StateFlow<Boolean> = c.configRepository.state.map { it.loading }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _pullRefreshing = MutableStateFlow(false)
+    val pullRefreshing: StateFlow<Boolean> = _pullRefreshing.asStateFlow()
     val nightActive: StateFlow<Boolean> = c.parentalControls.nightActive
 
     private val kioskStatus = c.kiosk.status
@@ -114,6 +138,19 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
             c.parentalControls.onPlaybackRequested()
         }
         c.musicPlayer.togglePause()
+    }
+
+    /** Übersicht lange nach unten gezogen: Config und Playlist-Alben neu laden. */
+    fun pullToRefresh() {
+        if (_pullRefreshing.value || contentLoading.value) return
+        viewModelScope.launch {
+            _pullRefreshing.value = true
+            try {
+                c.configRepository.refresh(settings.value?.configUrl)
+            } finally {
+                _pullRefreshing.value = false
+            }
+        }
     }
 
     fun next() = c.musicPlayer.next()

@@ -255,6 +255,11 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   Eine neue Auswahl in der Übersicht schaltet die Dauerschleife wieder aus.
 - Schutz gegen wildes Tippen (Throttle), Zurück-Taste führt nie aus der App.
 - Probleme (Spotify nicht verbunden o. Ä.) zeigen nur einen grossen, schlafenden Mond.
+- **Titelnummer** im Player (z. B. „3/22"), wenn die Kachel ein Album ist. Die Titelliste kommt aus
+  der Web API (einmal pro Album und App-Lauf); ohne Autorisierung oder Netz bleibt sie einfach weg.
+- **Neu laden:** Übersicht **lange nach unten ziehen** (deutlich weiter als üblich) → Config und
+  Playlist-Alben werden neu eingelesen. Sonst passiert das beim App-Start, mit „Inhalte neu laden"
+  im Elternbereich und nach „Spotify neu autorisieren".
 - **Bluetooth-Knopf** oben rechts in der Übersicht (ohne PIN): zeigt „Handy" und alle *gekoppelten*
   Kopfhörer/Lautsprecher als grosse Knöpfe; Antippen verbindet (schaltet Bluetooth bei Bedarf ein),
   „Handy" trennt wieder. Blau = verbunden. Neue Geräte koppeln die Eltern (Elternbereich →

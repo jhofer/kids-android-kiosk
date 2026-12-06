@@ -38,6 +38,8 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val pinBusy by vm.pinBusy.collectAsStateWithLifecycle()
     val parentState by vm.parentState.collectAsStateWithLifecycle()
     val bt by vm.bluetooth.collectAsStateWithLifecycle()
+    val pullRefreshing by vm.pullRefreshing.collectAsStateWithLifecycle()
+    val trackPosition by vm.trackPosition.collectAsStateWithLifecycle()
     var showBtPicker by rememberSaveable { mutableStateOf(false) }
 
     val kidsScreen = screen is Screen.Home || screen is Screen.Player
@@ -49,6 +51,8 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                     when (s) {
                         Screen.Home -> HomeScreen(
                             tiles, vm::onTileClick,
+                            refreshing = pullRefreshing,
+                            onRefresh = vm::pullToRefresh,
                             topEnd = {
                                 if (bt.available && !bt.permissionMissing) {
                                     BluetoothButton(bt, onClick = {
@@ -62,6 +66,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                             state = player,
                             fallbackCover = tiles.firstOrNull { it.item.id == s.item.id }?.cover,
                             accent = tileColor(s.item),
+                            trackPosition = trackPosition?.toString(),
                             onTogglePause = vm::togglePause,
                             onNext = vm::next,
                             onPrevious = vm::previous,

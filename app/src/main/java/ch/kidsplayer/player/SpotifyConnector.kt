@@ -183,6 +183,8 @@ class SpotifyConnector(
             it.copy(
                 trackTitle = track?.name,
                 artist = track?.artist?.name,
+                trackUri = track?.uri,
+                albumUri = track?.album?.uri,
                 isPaused = ps.isPaused,
                 repeatOne = ps.playbackOptions?.repeatMode == Repeat.ONE,
             )

@@ -17,6 +17,8 @@ data class PlayerUiState(
     val connection: ConnectionStatus = ConnectionStatus.CONNECTING,
     val trackTitle: String? = null,
     val artist: String? = null,
+    val trackUri: String? = null,
+    val albumUri: String? = null,
     val isPaused: Boolean = true,
     val cover: Bitmap? = null,
     /** Aktuelles Lied läuft in Dauerschleife. */

@@ -14,15 +14,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,6 +45,7 @@ import ch.kidsplayer.config.ContentItem
 import ch.kidsplayer.ui.common.MusicSleeping
 import ch.kidsplayer.ui.common.guard
 import ch.kidsplayer.ui.common.rememberClickThrottle
+import ch.kidsplayer.ui.theme.Plum
 import ch.kidsplayer.ui.theme.tileColor
 import ch.kidsplayer.ui.theme.parseHexColor
 import coil3.compose.AsyncImage
@@ -57,6 +64,8 @@ fun columnsFor(widthDp: Int, heightDp: Int): Int = when {
 fun HomeScreen(
     tiles: List<Tile>,
     onTileClick: (ContentItem) -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     topEnd: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -64,15 +73,42 @@ fun HomeScreen(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), horizontalArrangement = Arrangement.End) {
             topEnd()
         }
-        Box(Modifier.weight(1f)) { TileGrid(tiles, onTileClick) }
+        // Lange nach unten ziehen → Inhalte/Playlist neu laden.
+        val pullState = rememberPullToRefreshState()
+        Box(
+            Modifier.weight(1f).pullToRefresh(
+                isRefreshing = refreshing,
+                state = pullState,
+                threshold = PULL_THRESHOLD,
+                onRefresh = onRefresh,
+            ),
+        ) {
+            TileGrid(tiles, onTileClick)
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = refreshing,
+                maxDistance = PULL_THRESHOLD,
+                modifier = Modifier.align(Alignment.TopCenter),
+                color = Plum,
+            )
+        }
     }
 }
+
+/** Deutlich länger als üblich (80 dp), damit es nicht beim normalen Scrollen passiert. */
+private val PULL_THRESHOLD = 160.dp
 
 @Composable
 private fun TileGrid(tiles: List<Tile>, onTileClick: (ContentItem) -> Unit) {
     val throttle = rememberClickThrottle(1_000)
     if (tiles.isEmpty()) {
-        MusicSleeping()
+        // Scrollbar, damit Ziehen zum Neuladen auch ohne Kacheln funktioniert.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val h = maxHeight
+            Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Box(Modifier.fillMaxWidth().height(h)) { MusicSleeping() }
+            }
+        }
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
