@@ -115,6 +115,35 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
         .onFailure { Log.w(TAG, "lockNow nicht erlaubt", it) }
         .getOrDefault(false)
 
+    /**
+     * Bildschirm-Timeout setzen (Device Owner, ab Android 9, ohne extra Policy). Ausweg, wenn
+     * [lockScreenNow] nicht erlaubt ist (force-lock fehlt, weil Device Owner vor dem Update gesetzt wurde).
+     */
+    fun setScreenOffTimeout(ms: Int): Boolean {
+        if (!isDeviceOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return runCatching {
+            dpm.setSystemSetting(admin, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, ms.toString())
+            true
+        }.onFailure { Log.w(TAG, "Bildschirm-Timeout nicht gesetzt", it) }.getOrDefault(false)
+    }
+
+    /** „Beim Laden aktiv lassen“ (Entwickleroption) – hält den Bildschirm sonst am Kabel wach. */
+    fun setStayOnWhilePluggedIn(value: Int): Boolean {
+        if (!isDeviceOwner) return false
+        return runCatching {
+            dpm.setGlobalSetting(admin, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, value.toString())
+            true
+        }.onFailure { Log.w(TAG, "stay_on_while_plugged_in nicht gesetzt", it) }.getOrDefault(false)
+    }
+
+    fun stayOnWhilePluggedIn(): Int = runCatching {
+        android.provider.Settings.Global.getInt(appContext.contentResolver, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN)
+    }.getOrDefault(0)
+
+    fun screenOffTimeout(): Int = runCatching {
+        android.provider.Settings.System.getInt(appContext.contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT)
+    }.getOrDefault(30_000)
+
     fun resume(activity: Activity) {
         maintenance = false
         enterIfPossible(activity)

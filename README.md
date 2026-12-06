@@ -306,8 +306,10 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - **Bluetooth verbinden** nutzt die versteckte Methode `BluetoothA2dp.connect()` per Reflection
   (Android bietet dafür keine öffentliche API). Auf Android 10 erlaubt; ob es auf Android 11+ noch
   geht, ist ungeprüft. Das Verbinden selbst wurde auf dem P30 Pro noch nicht getestet (TODO).
-- **Fokus-Modus** auf dem P30 Pro ungetestet (TODO): ob `lockNow` mit dem nachträglich ergänzten
-  `force-lock` klappt, ohne Device Owner neu zu setzen. Falls nicht: schwarzer Bildschirm mit
-  minimaler Helligkeit, das System schaltet nach dem normalen Timeout ab.
+- **Fokus-Modus / Bildschirm aus**: `lockNow` braucht die Policy `force-lock`, die erst nach dem Setzen
+  des Device Owners ergänzt wurde – auf dem P30 Pro deshalb „No active admin … policy #3“. Ausweg
+  (auf dem P30 Pro geprüft): während der Sperre Bildschirm-Timeout 5 s und „Beim Laden aktiv lassen“
+  aus (beides per Device Owner), danach wieder die alten Werte. Wer den Device Owner neu setzt,
+  bekommt `lockNow` (sofort aus statt nach ~8 s).
 - Auf dem Gerät nicht getestet (kein Emulator in der Build-Umgebung): Kiosk-Richtlinien,
   Lautstärkebegrenzung bei verschiedenen Herstellern, Spotify-Verbindung.

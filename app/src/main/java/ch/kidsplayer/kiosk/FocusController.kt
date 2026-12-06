@@ -38,6 +38,9 @@ class FocusController(
     private val guard = FocusGuard()
     private var isEnabled = true
     private var relockJob: Job? = null
+    /** Ursprünglicher Bildschirm-Timeout, solange wir ihn verkürzt haben. */
+    private var savedTimeout: Int? = null
+    private var savedStayOn: Int? = null
 
     private val _state = MutableStateFlow<FocusState>(FocusState.Free)
     val state: StateFlow<FocusState> = _state.asStateFlow()
@@ -46,7 +49,8 @@ class FocusController(
     @Volatile var parentsActive: Boolean = false
         set(value) {
             field = value
-            if (!value) scheduleRelock()
+            // Eltern sollen nicht nach 5 s aus dem Elternbereich fliegen.
+            if (value) restoreTimeout() else scheduleRelock()
         }
 
     private val screenOnReceiver = object : BroadcastReceiver() {
@@ -56,6 +60,8 @@ class FocusController(
     }
 
     fun start() {
+        // Nach Absturz/Neustart: verkürzten Timeout nicht stehen lassen.
+        if (kiosk.screenOffTimeout() <= SHORT_TIMEOUT_MS) kiosk.setScreenOffTimeout(DEFAULT_TIMEOUT_MS)
         ContextCompat.registerReceiver(
             context, screenOnReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -85,6 +91,7 @@ class FocusController(
         guard.release()
         relockJob?.cancel()
         _state.value = FocusState.Free
+        restoreTimeout()
     }
 
     private fun tick() {
@@ -107,7 +114,10 @@ class FocusController(
                 player.pause()
                 screenOff()
             }
-            FocusState.Free -> relockJob?.cancel()
+            FocusState.Free -> {
+                relockJob?.cancel()
+                restoreTimeout()
+            }
         }
     }
 
@@ -124,12 +134,32 @@ class FocusController(
     private fun screenOff() {
         if (parentsActive) return
         // Ohne Device Owner bleibt nur der schwarze Bildschirm; das System schaltet dann selbst ab.
-        if (!kiosk.lockScreenNow()) Log.w(TAG, "Bildschirm konnte nicht ausgeschaltet werden")
+        if (kiosk.lockScreenNow()) return
+        // Ausweg: System schaltet nach wenigen Sekunden ab (Bildschirm ist bis dahin schwarz).
+        if (savedTimeout == null) {
+            val current = kiosk.screenOffTimeout()
+            if (kiosk.setScreenOffTimeout(SHORT_TIMEOUT_MS)) {
+                savedTimeout = current.takeIf { it > SHORT_TIMEOUT_MS } ?: DEFAULT_TIMEOUT_MS
+            }
+        }
+        if (savedStayOn == null) {
+            val stayOn = kiosk.stayOnWhilePluggedIn()
+            if (stayOn != 0 && kiosk.setStayOnWhilePluggedIn(0)) savedStayOn = stayOn
+        }
+    }
+
+    private fun restoreTimeout() {
+        savedStayOn?.let { savedStayOn = null; kiosk.setStayOnWhilePluggedIn(it) }
+        val t = savedTimeout ?: return
+        savedTimeout = null
+        kiosk.setScreenOffTimeout(t)
     }
 
     private companion object {
         const val TAG = "FocusController"
         /** Zeit bis zum erneuten Ausschalten – länger als die 3 s der Eltern-Ecke. */
         const val RELOCK_MS = 5_000L
+        const val SHORT_TIMEOUT_MS = 5_000
+        const val DEFAULT_TIMEOUT_MS = 30_000
     }
 }
