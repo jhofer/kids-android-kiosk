@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KidsPlayer</string>
+    <string name="cd_play">Abspielen</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_next">Nächstes Lied</string>
+    <string name="cd_previous">Vorheriges Lied</string>
+    <string name="cd_home">Zur Übersicht</string>
+    <string name="cd_music_sleeping">Musik schläft gerade</string>
+    <string name="cd_night">Schlafenszeit</string>
+</resources>
