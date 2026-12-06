@@ -58,6 +58,15 @@
             </intent-filter>
         </receiver>
 
+        <!-- Nach einem Update per USB sofort wieder in den Kiosk. -->
+        <receiver
+            android:name=".kiosk.UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!--
             Browser-Fallback der Spotify Auth Library: Redirect-URI (aus local.properties) muss hier landen.
             Die Activity kommt aus der Auth-AAR; wir ergänzen nur den Intent-Filter.
