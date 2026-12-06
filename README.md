@@ -1,0 +1,256 @@
+# KidsPlayer
+
+Ein altes Android-Handy wird zum kinderfreundlichen Musikplayer: grosse Cover-Kacheln, riesige
+Knöpfe, keine Werbung, keine Suche. Die Musik kommt aus der **Spotify-App**, die KidsPlayer per
+**Spotify App Remote SDK** fernsteuert. Im **Kiosk-Modus** (Device Owner + Lock-Task) läuft
+ausschliesslich KidsPlayer (und Spotify im Hintergrund).
+
+| | |
+|---|---|
+| Sprache / UI | Kotlin, Jetpack Compose, Material 3 |
+| Build | Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
+| SDK | minSdk 26, targetSdk 37, compileSdk 37.2 |
+| Architektur | MVVM, ein App-Modul, manuelle DI (`AppContainer` in `KidsPlayerApp.kt`) |
+| Bibliotheken | Coil 3, kotlinx.serialization, DataStore, Spotify Auth (Maven), Spotify App Remote (lokales AAR) |
+
+## Projektstruktur
+
+```
+├── app/src/main/java/ch/kidsplayer/
+│   ├── KidsPlayerApp.kt        Application + AppContainer (manuelle DI)
+│   ├── MainActivity.kt         einzige Activity, HOME-Launcher, Kiosk-Einstieg, Spotify-Auth
+│   ├── config/                 ContentConfig (JSON-Schema), ConfigParser, ConfigRepository
+│   ├── data/                   SettingsStore (DataStore), CoverCache, PinHasher
+│   ├── player/                 SpotifyConnector, SpotifyAuth, VolumeEnforcer, SleepTimer, ParentalControls
+│   ├── kiosk/                  AdminReceiver, KioskManager, NightWindow (Nachtsperre)
+│   └── ui/                     MainViewModel, home/, player/, parents/, night/, common/, theme/
+├── app/src/main/assets/default-config.json   mitgelieferte Fallback-Config
+├── app/src/test/…              Unit-Tests
+├── libs/spotify-app-remote/    lokales Modul für das App-Remote-AAR (+ Stubs, falls AAR fehlt)
+└── docs/config.example.json    Beispiel-Config
+```
+
+## Bauen
+
+1. Android SDK installieren (Android Studio oder `cmdline-tools`), JDK 17+.
+2. **Spotify App Remote SDK** herunterladen (siehe unten) und nach `libs/spotify-app-remote/` legen.
+3. `local.properties` im Projektwurzelverzeichnis anlegen (wird **nicht** eingecheckt):
+
+   ```properties
+   sdk.dir=/pfad/zum/android-sdk
+   SPOTIFY_CLIENT_ID=deine_client_id_aus_dem_dashboard
+   SPOTIFY_REDIRECT_URI=kidsplayer://callback
+   # optional: Config-URL, die beim ersten Start vorbelegt ist
+   KIDSPLAYER_CONFIG_URL=https://example.blob.core.windows.net/kidsplayer/config.json
+   ```
+
+   Die Werte landen über `BuildConfig` in der App – Client-ID und Redirect-URI stehen nirgends im Code.
+   Alternativ können sie als Umgebungsvariablen gleichen Namens gesetzt werden (z. B. in CI).
+
+4. Bauen und testen:
+
+   ```bash
+   ./gradlew assembleDebug          # APK: app/build/outputs/apk/debug/app-debug.apk
+   ./gradlew testDebugUnitTest      # Unit-Tests
+   ```
+
+### Spotify SDK (App Remote)
+
+Das App Remote SDK ist **nicht** auf Maven Central. Lade es aus den GitHub-Releases von
+<https://github.com/spotify/android-sdk/releases> (Datei `spotify-app-remote-release-<version>.aar`)
+und lege die Datei direkt in `libs/spotify-app-remote/`. Das Modul erkennt sie automatisch und fügt
+auch die nötige Gson-Abhängigkeit hinzu.
+
+> Liegt **kein** AAR im Ordner, baut das Projekt trotzdem – gegen kleine API-Stubs in
+> `libs/spotify-app-remote/src/stub`. Die App zeigt dann dauerhaft das „Musik schläft"-Symbol und der
+> Elternbereich nennt den Grund. Für echte Wiedergabe ist das AAR Pflicht. Gradle gibt beim Build
+> eine Warnung aus.
+
+Die **Spotify Auth Library** (`com.spotify.android:auth`) kommt normal über Maven Central.
+
+---
+
+## Einrichtung Schritt für Schritt
+
+### 1. Spotify Developer Dashboard
+
+1. Auf <https://developer.spotify.com/dashboard> mit einem Spotify-Konto (z. B. dem der Eltern) einloggen
+   und **„Create app"** wählen.
+2. Name/Beschreibung frei wählen. Bei **„Which API/SDKs are you planning to use?"** **Android** auswählen.
+3. **Redirect URI** eintragen – exakt derselbe Wert wie `SPOTIFY_REDIRECT_URI` in `local.properties`,
+   z. B. `kidsplayer://callback`.
+4. Unter **Android packages** eintragen:
+   - **Package name:** `ch.kidsplayer`
+   - **SHA1-Fingerprint** des Signaturschlüssels, mit dem du die App baust:
+     ```bash
+     # Debug-Build (Standard-Debug-Keystore):
+     keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey \
+             -storepass android -keypass android | grep SHA1
+     # Release-Build: entsprechend mit deinem eigenen Keystore/Alias
+     ```
+     Für Debug und Release unterschiedliche Fingerprints → beide eintragen.
+5. Die **Client ID** der App in `local.properties` als `SPOTIFY_CLIENT_ID` eintragen.
+6. Solange die App im **Development Mode** ist, dürfen nur freigeschaltete Nutzer sie verwenden:
+   unter **Settings → User Management** den **Spotify-Account des Kindes** (Name + E-Mail) hinzufügen.
+7. Wichtig: Der Account auf dem Handy braucht **Spotify Premium** (z. B. Teil eines Family-Abos) –
+   App Remote kann ohne Premium nicht gezielt Alben/Playlists starten.
+
+### 2. Gerät vorbereiten
+
+1. **Factory Reset** des alten Handys (Einstellungen → System → Zurücksetzen).
+2. Bei der Ersteinrichtung **kein Google-Konto** hinzufügen (sonst lässt sich die App später nicht
+   als Device Owner setzen). WLAN verbinden reicht. Keine Displaysperre (PIN/Muster) einrichten –
+   sonst kann der Keyguard im Kiosk nicht deaktiviert werden.
+3. **Spotify installieren** – ohne Google-Konto z. B. per APK von einer vertrauenswürdigen Quelle
+   oder per `adb install` (Play Store braucht ein Konto; alternativ kurz ein Konto hinzufügen,
+   Spotify installieren, Konto wieder **vollständig entfernen**, bevor Schritt 4 kommt).
+4. In Spotify mit dem **Kinder-Account** einloggen.
+5. Die gewünschten Alben/Playlists in Spotify **herunterladen** („Download"-Schalter), damit sie
+   auch ohne WLAN laufen.
+6. Optional: In Spotify unter Einstellungen „Explizite Inhalte" deaktivieren, Autoplay ausschalten.
+7. **Entwickleroptionen** aktivieren (7× auf Build-Nummer tippen) und **USB-Debugging** einschalten.
+
+### 3. App installieren und Spotify autorisieren
+
+1. `./gradlew installDebug` (oder `adb install app/build/outputs/apk/debug/app-debug.apk`).
+2. KidsPlayer öffnen. Beim **ersten Start** wird die **Eltern-PIN** festgelegt (4–8 Ziffern,
+   zweimal eingeben). Die PIN wird nur als PBKDF2-Hash mit Salt in DataStore gespeichert.
+3. Danach öffnet sich der **Elternbereich**:
+   - **„Spotify neu autorisieren"** tippen → Spotify fragt einmalig nach der Berechtigung
+     (Scope `app-remote-control`) → bestätigen. Der Status springt auf „Verbunden".
+   - **Config-URL** eintragen und **„URL speichern"** (siehe [Inhalte](#inhalte-konfigurieren)).
+   - Maximale Lautstärke, Schlaf-Timer und Nachtsperre nach Wunsch einstellen.
+4. Am besten jetzt einmal jede Kachel antippen und prüfen, dass die Musik läuft.
+
+Diese Autorisierung **vor** dem Aktivieren des Kiosks machen: Falls Spotify für den Login einen
+Browser öffnen muss, ist der im Kiosk-Modus gesperrt.
+
+### 4. Device Owner setzen (Kiosk aktivieren)
+
+Handy per USB verbinden, dann:
+
+```bash
+adb shell dpm set-device-owner ch.kidsplayer/.kiosk.AdminReceiver
+```
+
+Erwartete Ausgabe: `Success: Device owner set to package ch.kidsplayer`.
+Fehlermeldungen wie *„Not allowed to set the device owner because there are already some accounts
+on the device"* bedeuten: Es ist noch ein Konto eingerichtet (Google, Samsung, …) → entfernen oder
+Factory Reset.
+
+Danach KidsPlayer einmal öffnen (oder Home drücken). Die App:
+
+- setzt `setLockTaskPackages(ch.kidsplayer, com.spotify.music)`,
+- schaltet per `setLockTaskFeatures(NONE)` Benachrichtigungen, Home- und Übersicht-Taste ab,
+- deaktiviert Statusleiste (`setStatusBarDisabled`) und Sperrbildschirm (`setKeyguardDisabled`),
+- verbietet den abgesicherten Modus und setzt sich fest als **Startbildschirm (HOME)**,
+- startet `startLockTask()`.
+
+Im Elternbereich steht unter „Kiosk-Modus" dann „Aktiv". Ohne Device Owner läuft die App ganz
+normal und zeigt dort einen Hinweis.
+
+Bildschirm-Timeout bleibt aktiv (Akku!). Nach dem Einschalten zeigt die App immer die Übersicht.
+
+### 5. Notausgang: Kiosk verlassen / Device Owner entfernen
+
+**Elternbereich öffnen:** oben links in die Ecke tippen und **3 Sekunden gedrückt halten** →
+PIN eingeben. (Funktioniert auch auf dem Nacht-Bildschirm.)
+
+- **„Kiosk beenden (Wartung)"** – beendet den Lock-Task und blendet die Statusleiste wieder ein,
+  z. B. um WLAN zu wechseln oder Spotify zu aktualisieren. KidsPlayer bleibt Startbildschirm.
+  Mit **„Kiosk wieder starten"** oder nach einem Neustart ist der Kiosk wieder aktiv.
+- **„Device Owner entfernen …"** – nimmt alle Richtlinien zurück und gibt die Device-Owner-Rechte ab
+  (`clearDeviceOwnerApp`). Danach ist KidsPlayer eine normale App, kann deinstalliert werden und der
+  Standard-Launcher lässt sich wieder auswählen (Einstellungen → Apps → Standard-Apps → Startbildschirm).
+
+**PIN vergessen?**
+
+- Per adb geht es nur, wenn die App als `testOnly` installiert wurde
+  (`adb shell dpm remove-active-admin ch.kidsplayer/.kiosk.AdminReceiver`) – für normale Builds
+  verweigert Android das bei Device Ownern.
+- Bleibt der **Factory Reset** über das Recovery-Menü (Gerät aus, dann je nach Hersteller z. B.
+  Power + Lautstärke hoch). Das löscht alles inkl. Device Owner.
+
+---
+
+## Inhalte konfigurieren
+
+Die Eltern pflegen eine JSON-Datei und legen sie irgendwo öffentlich lesbar ab, z. B. als
+**Azure Blob** (Container mit anonymem Lesezugriff) oder **GitHub Gist** (Link auf „Raw").
+Beispiel: [`docs/config.example.json`](docs/config.example.json)
+
+```json
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "lieblingslieder",
+      "title": "Lieblingslieder",
+      "spotifyUri": "spotify:playlist:…",
+      "coverUrl": "https://…/lieblingslieder.jpg",
+      "color": "#FFC86B"
+    }
+  ]
+}
+```
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `version` | nein (Standard 1) | Schema-Version; höhere Versionen werden abgelehnt |
+| `id` | ja | eindeutige Kennung, z. B. `drache-1` |
+| `title` | nein | wird nicht angezeigt, nur für Screenreader / Elternbereich |
+| `spotifyUri` | ja | `spotify:album:…`, `spotify:playlist:…` oder `spotify:track:…` (in Spotify: Teilen → *Spotify-URI kopieren*, oder die ID aus dem Link `open.spotify.com/album/<ID>`) |
+| `coverUrl` | nein | Bild (quadratisch, ~600×600) – wird lokal gespeichert |
+| `color` | nein | Kachelfarbe `#RRGGBB` (Platzhalter, solange kein Cover da ist) |
+
+Ungültige Einträge (z. B. falsche URI) werden übersprungen; der Elternbereich meldet, wie viele.
+
+**Lade-Reihenfolge:** Remote-URL → lokaler Cache der letzten erfolgreichen Version →
+`assets/default-config.json`. Cover werden in `filesDir/covers` gespeichert, damit die Übersicht
+auch offline vollständig ist. „Inhalte neu laden" im Elternbereich holt die Datei sofort neu.
+
+**Gist-Tipp:** Die „Raw"-URL eines Gists enthält eine Commit-ID. Für immer die neueste Version
+die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gist-id>/raw/config.json`.
+
+## Funktionen im Überblick
+
+**Kinder:**
+- Übersicht mit grossen, runden Cover-Kacheln (2 Spalten hochkant, 3–4 quer), kein Text.
+- Tippen startet die Wiedergabe und öffnet den Player: grosses Cover, Play/Pause, Vor, Zurück,
+  Zur-Übersicht – alle Knöpfe ≥ 96 dp.
+- Schutz gegen wildes Tippen (Throttle), Zurück-Taste führt nie aus der App.
+- Probleme (Spotify nicht verbunden o. Ä.) zeigen nur einen grossen, schlafenden Mond.
+
+**Eltern (versteckt, PIN-geschützt):**
+- Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
+- Maximale Lautstärke in % (wird per `AudioManager` laufend durchgesetzt, auch bei Hardware-Tasten)
+- Schlaf-Timer (Wiedergabe stoppt X Minuten nach dem Start; erneutes Tippen verlängert nicht)
+- Nachtsperre: Zeitfenster (auch über Mitternacht), in dem ein dunkler Sternenhimmel erscheint und
+  die Musik pausiert
+- Spotify neu autorisieren / neu verbinden, PIN ändern
+- Kiosk beenden/starten, Device Owner entfernen
+- Nach 5 falschen PIN-Versuchen wachsende Wartezeit (30 s, 60 s, … max. 15 min)
+
+## Tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+- `ConfigParserTest` – Schema, Validierung, Fehlertoleranz, mitgelieferte Configs
+- `PinHasherTest` – Hashing/Salt/Verifikation, Formatfehler, Fehlversuch-Sperre
+- `VolumeLimitTest` – Prozent → Lautstärkestufe, Begrenzung
+- `NightWindowTest` – Zeitfenster inkl. über Mitternacht, Grenzen, Parsing
+- `SleepTimerTest`, `ReconnectBackoffTest`, `ClickThrottleTest`
+
+## Bekannte offene Punkte / TODO
+
+- **App Remote SDK-Version** ungeprüft: Das AAR konnte in der Build-Umgebung nicht geladen werden;
+  der Code ist gegen die API von App Remote 0.8.x geschrieben (Stubs in `libs/spotify-app-remote/src/stub`).
+  Nach dem Einlegen des echten AARs einmal bauen – Abweichungen zeigen sich als Compile-Fehler.
+- **Spotify Auth 5.0.0** ist eingebunden (aktuell auf Maven Central). Der Redirect-Intent-Filter
+  wird im App-Manifest ergänzt, da die Lib keine Manifest-Platzhalter mehr nutzt.
+- **Spotify-Oberfläche im Kiosk:** Spotify ist Lock-Task-Paket. Falls Spotify beim Verbinden seine
+  Oberfläche zeigt, holt sich KidsPlayer nach 1,5 s den Vordergrund zurück – auf echtem Gerät testen.
+- Auf dem Gerät nicht getestet (kein Emulator in der Build-Umgebung): Kiosk-Richtlinien,
+  Lautstärkebegrenzung bei verschiedenen Herstellern, Spotify-Verbindung.

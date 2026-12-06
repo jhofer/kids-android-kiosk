@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -38,7 +39,14 @@ fun NightScreen() {
     val twinkle by rememberInfiniteTransition(label = "stars").animateFloat(
         0.25f, 0.7f, infiniteRepeatable(tween(4000), RepeatMode.Reverse), label = "twinkle",
     )
-    Box(Modifier.fillMaxSize().background(NightSky), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(NightSky)
+            // Alle Taps schlucken, damit nichts an die Kacheln darunter durchgeht.
+            .clickable(interactionSource = null, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             stars.forEachIndexed { i, (x, y, radius) ->
                 val a = if (i % 2 == 0) twinkle else 0.95f - twinkle

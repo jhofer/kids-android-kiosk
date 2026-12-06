@@ -34,7 +34,7 @@ fun Modifier.longHold(durationMs: Long, onTriggered: () -> Unit): Modifier = poi
  * Muss als letztes Kind in einer Box liegen, damit sie über dem Inhalt liegt.
  */
 @Composable
-fun HiddenParentCorner(onUnlockRequest: () -> Unit, size: Dp = 80.dp, holdMs: Long = 3_000) {
+fun HiddenParentCorner(onUnlockRequest: () -> Unit, size: Dp = 64.dp, holdMs: Long = 3_000) {
     val callback by rememberUpdatedState(onUnlockRequest)
     Box(Modifier.size(size).longHold(holdMs) { callback() })
 }
