@@ -380,6 +380,9 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   Danach spielt das Album normal weiter, ohne erneut zu sperren; erst eine neue Wahl sperrt wieder. Wird 60 s lang gezappt, ohne dass
   ein Lied gewählt wird: Musik aus, Bildschirm aus, 5 min gesperrt. Die Eltern-Ecke funktioniert
   auch auf dem schwarzen Bildschirm; im Elternbereich „Sperre jetzt aufheben" oder ganz ausschalten.
+  Zwei schmale Balken am Bildschirmrand zeigen, wann die automatische Sperre kommt: **links (blau)**
+  bis der Bildschirm beim gewählten Lied ausgeht, **rechts (orange)** bis die Zapping-Sperre greift.
+  TODO(Gerät): blauer Balken mit echter Wiedergabe prüfen (Emulator hat kein Spotify).
 - **Tageslimit** (Standard 90 min, wählbar Aus/30/60/90/120/180): gezählt wird nur echte Wiedergabe;
   ist das Limit erreicht, pausiert die Musik und der Mond erscheint bis Mitternacht.
   „+15 min für heute" und „Heute zurücksetzen" für Ausnahmen. Übersteht Neustarts.

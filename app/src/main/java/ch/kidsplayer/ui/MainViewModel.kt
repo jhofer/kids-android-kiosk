@@ -14,6 +14,7 @@ import ch.kidsplayer.data.PinHasher
 import ch.kidsplayer.data.Settings
 import ch.kidsplayer.player.PlayerUiState
 import ch.kidsplayer.player.BtState
+import ch.kidsplayer.player.FocusProgress
 import ch.kidsplayer.player.FocusState
 import ch.kidsplayer.player.TrackPosition
 import ch.kidsplayer.player.SpotifyAuth
@@ -84,6 +85,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     /** Fokus-Modus: Lied gewählt oder Zapping-Sperre → Kinder sehen nur Schwarz. */
     val focusState: StateFlow<FocusState> = c.focus.state
+    val focusProgress: StateFlow<FocusProgress> = c.focus.progress
 
     /** "3/22": Position des laufenden Titels, nur wenn ein Album gewählt wurde. */
     val trackPosition: StateFlow<TrackPosition?> = combine(_screen, player) { s, p ->

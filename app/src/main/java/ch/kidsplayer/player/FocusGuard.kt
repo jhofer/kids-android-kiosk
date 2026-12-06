@@ -22,6 +22,12 @@ sealed interface FocusState {
 }
 
 /**
+ * Wie weit die beiden Sperren schon "geladen" sind (0..1), `null` = läuft gerade nicht.
+ * [choose]: gewähltes Lied → Bildschirm aus; [zap]: Zapping → 5-min-Sperre.
+ */
+data class FocusProgress(val choose: Float? = null, val zap: Float? = null)
+
+/**
  * Gegen Zapping und "am Bildschirm kleben":
  * - Läuft ein vom Kind gestartetes Lied [chooseMs] ohne Wechsel → [FocusState.Chosen] bis das Lied
  *   endet (anderes Lied, Neustart/Wiederholung, Pause/Stopp ≥ [endPauseMs]). Lieder, die danach
@@ -105,6 +111,17 @@ class FocusGuard(
         }
         return state
     }
+
+    /** Fortschritt bis zur nächsten automatischen Sperre (für die Balken am Bildschirmrand). */
+    fun progress(now: Long): FocusProgress {
+        if (state != FocusState.Free) return FocusProgress()
+        val choose = if (armed && candidateUri != null) fraction(now - candidateSince, chooseMs) else null
+        val zs = zapStart
+        val zap = if (zs != null && now - lastAction <= zapIdleMs) fraction(now - zs, zapLimitMs) else null
+        return FocusProgress(choose, zap)
+    }
+
+    private fun fraction(elapsed: Long, total: Long) = (elapsed.toFloat() / total).coerceIn(0f, 1f)
 
     private fun startCandidate(now: Long, snap: PlaybackSnapshot) {
         candidateUri = snap.trackUri.takeIf { snap.playing }

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.kidsplayer.player.FocusState
 import ch.kidsplayer.ui.common.Blackout
+import ch.kidsplayer.ui.common.FocusBars
 import ch.kidsplayer.ui.common.BluetoothButton
 import ch.kidsplayer.ui.common.BluetoothPicker
 import ch.kidsplayer.ui.common.HiddenParentCorner
@@ -43,6 +44,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val pullRefreshing by vm.pullRefreshing.collectAsStateWithLifecycle()
     val trackPosition by vm.trackPosition.collectAsStateWithLifecycle()
     val focus by vm.focusState.collectAsStateWithLifecycle()
+    val focusProgress by vm.focusProgress.collectAsStateWithLifecycle()
     var showBtPicker by rememberSaveable { mutableStateOf(false) }
 
     val kidsScreen = screen is Screen.Home || screen is Screen.Player
@@ -110,6 +112,9 @@ fun KidsPlayerRoot(vm: MainViewModel) {
             AnimatedVisibility(night && kidsScreen, enter = fadeIn(), exit = fadeOut()) {
                 NightScreen()
             }
+
+            // Fokus-Modus: Balken am Rand zeigen, wann die automatische Sperre kommt.
+            if (focus == FocusState.Free && kidsScreen && !night) FocusBars(focusProgress)
 
             // Fokus-Modus: Lied gewählt / Zapping-Sperre → nur Schwarz, alle Taps werden geschluckt.
             if (focus != FocusState.Free && kidsScreen) Blackout()

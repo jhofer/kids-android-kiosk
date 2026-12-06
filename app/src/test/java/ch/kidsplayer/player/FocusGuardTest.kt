@@ -143,4 +143,27 @@ class FocusGuardTest {
         g.release()
         assertEquals(FocusState.Free, g.state)
     }
+
+    @Test
+    fun `progress shows how close the locks are`() {
+        val g = FocusGuard()
+        assertEquals(FocusProgress(), g.progress(0))
+        g.onKidAction(0)
+        g.run(0, 5_000) { playing("a") }
+        assertEquals(FocusProgress(choose = 0.5f, zap = 5_000f / 60_000), g.progress(5_000))
+        g.update(10_000, playing("a"))
+        // Gesperrt: keine Balken.
+        assertEquals(FocusProgress(), g.progress(10_000))
+    }
+
+    @Test
+    fun `no bars for music the kid did not start and after a long break`() {
+        val g = FocusGuard()
+        g.run(0, 5_000) { playing("a") }
+        assertEquals(FocusProgress(), g.progress(5_000))
+        g.onKidAction(6_000)
+        g.update(6_000, PlaybackSnapshot("a", false))
+        assertEquals(null, g.progress(6_000).choose)
+        assertEquals(null, g.progress(40_000).zap)
+    }
 }

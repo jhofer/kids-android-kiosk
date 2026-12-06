@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import ch.kidsplayer.player.ConnectionStatus
 import ch.kidsplayer.player.FocusGuard
+import ch.kidsplayer.player.FocusProgress
 import ch.kidsplayer.player.FocusState
 import ch.kidsplayer.player.MusicPlayer
 import ch.kidsplayer.player.PlaybackSnapshot
@@ -52,6 +53,9 @@ class FocusController(
 
     private val _state = MutableStateFlow<FocusState>(FocusState.Free)
     val state: StateFlow<FocusState> = _state.asStateFlow()
+    private val _progress = MutableStateFlow(FocusProgress())
+    /** Wie nah die automatische Sperre ist – für die Balken am Bildschirmrand. */
+    val progress: StateFlow<FocusProgress> = _progress.asStateFlow()
 
     /** Elternbereich/PIN offen: nichts sperren, Eingaben zählen nicht. */
     @Volatile var parentsActive: Boolean = false
@@ -89,7 +93,10 @@ class FocusController(
     }
 
     fun onKidAction() {
-        if (isEnabled && !parentsActive) guard.onKidAction(SystemClock.elapsedRealtime())
+        if (!isEnabled || parentsActive) return
+        val now = SystemClock.elapsedRealtime()
+        guard.onKidAction(now)
+        _progress.value = guard.progress(now)
     }
 
     /** Darf das Kind gerade etwas starten? (Nicht während der Zapping-Sperre.) */
@@ -98,13 +105,17 @@ class FocusController(
     /** Eltern: Sperre aufheben. */
     fun release() {
         guard.release()
+        _progress.value = FocusProgress()
         relockJob?.cancel()
         _state.value = FocusState.Free
         restoreTimeout()
     }
 
     private fun tick() {
-        if (!isEnabled || parentsActive) return
+        if (!isEnabled || parentsActive) {
+            _progress.value = FocusProgress()
+            return
+        }
         val ps = player.state.value
         val snap = PlaybackSnapshot(
             trackUri = ps.trackUri,
@@ -113,7 +124,9 @@ class FocusController(
             positionAtMs = ps.positionAtMs,
         )
         val before = _state.value
-        val now = guard.update(SystemClock.elapsedRealtime(), snap)
+        val time = SystemClock.elapsedRealtime()
+        val now = guard.update(time, snap)
+        _progress.value = guard.progress(time)
         if (now == before) return
         _state.value = now
         Log.i(TAG, "Fokus: $before → $now")
