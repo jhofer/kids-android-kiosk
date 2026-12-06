@@ -23,8 +23,10 @@ sealed interface FocusState {
 
 /**
  * Gegen Zapping und "am Bildschirm kleben":
- * - Läuft dasselbe Lied [chooseMs] ohne Wechsel → [FocusState.Chosen] bis das Lied endet
- *   (anderes Lied, Neustart/Wiederholung, Pause/Stopp ≥ [endPauseMs]).
+ * - Läuft ein vom Kind gestartetes Lied [chooseMs] ohne Wechsel → [FocusState.Chosen] bis das Lied
+ *   endet (anderes Lied, Neustart/Wiederholung, Pause/Stopp ≥ [endPauseMs]). Lieder, die danach
+ *   von selbst weiterlaufen (Album), sperren nicht erneut – sonst bliebe das ganze Album schwarz.
+ *   Erst eine neue Wahl des Kindes sperrt wieder.
  * - Wählt das Kind [zapLimitMs] lang immer wieder etwas anderes, ohne dass ein Lied gewählt wird
  *   → [FocusState.Penalty] für [penaltyMs]. Eine Zapping-Phase endet, wenn [zapIdleMs] lang nichts
  *   angetippt wurde.
@@ -45,10 +47,13 @@ class FocusGuard(
     private var pausedSince: Long? = null
     private var zapStart: Long? = null
     private var lastAction = 0L
+    /** Kind hat seit der letzten Sperre selbst etwas gestartet. */
+    private var armed = false
 
     /** Kind hat etwas angetippt (Kachel, Play/Pause, Vor, Zurück). */
     fun onKidAction(now: Long) {
         if (state != FocusState.Free) return
+        armed = true
         if (zapStart == null || now - lastAction > zapIdleMs) zapStart = now
         lastAction = now
     }
@@ -59,6 +64,7 @@ class FocusGuard(
         candidateUri = null
         zapStart = null
         pausedSince = null
+        armed = false
     }
 
     fun update(now: Long, snap: PlaybackSnapshot): FocusState {
@@ -90,9 +96,10 @@ class FocusGuard(
                     candidateUri = null
                 } else if (snap.trackUri != candidateUri || restarted) {
                     startCandidate(now, snap)
-                } else if (now - candidateSince >= chooseMs) {
+                } else if (armed && now - candidateSince >= chooseMs) {
                     state = FocusState.Chosen(snap.trackUri)
                     zapStart = null
+                    armed = false
                 }
             }
         }

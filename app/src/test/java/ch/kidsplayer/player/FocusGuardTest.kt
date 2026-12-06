@@ -18,21 +18,42 @@ class FocusGuardTest {
     @Test
     fun `same song for 10 s is chosen`() {
         val g = FocusGuard()
+        g.onKidAction(0)
         assertEquals(FocusState.Free, g.run(0, 9_000) { playing("a") })
         assertEquals(FocusState.Chosen("a"), g.update(10_000, playing("a")))
     }
 
     @Test
-    fun `chosen ends when the next song starts, then a new choice after 10 s`() {
+    fun `next song of the album plays on without locking again`() {
         val g = FocusGuard()
+        g.onKidAction(0)
         g.run(0, 10_000) { playing("a") }
         assertEquals(FocusState.Free, g.update(200_000, playing("b", 0, 200_000)))
-        assertEquals(FocusState.Chosen("b"), g.run(201_000, 210_000) { playing("b", 0, 200_000) })
+        assertEquals(FocusState.Free, g.run(201_000, 260_000) { playing("b", 0, 200_000) })
+        assertEquals(FocusState.Free, g.run(261_000, 300_000) { playing("c", 0, 261_000) })
+    }
+
+    @Test
+    fun `new choice by the kid after the song locks again`() {
+        val g = FocusGuard()
+        g.onKidAction(0)
+        g.run(0, 10_000) { playing("a") }
+        g.update(200_000, playing("b", 0, 200_000))
+        g.onKidAction(205_000)
+        assertEquals(FocusState.Free, g.update(205_000, playing("c", 0, 205_000)))
+        assertEquals(FocusState.Chosen("c"), g.run(206_000, 215_000) { playing("c", 0, 205_000) })
+    }
+
+    @Test
+    fun `music that was not started by the kid is never locked`() {
+        val g = FocusGuard()
+        assertEquals(FocusState.Free, g.run(0, 60_000) { playing("a") })
     }
 
     @Test
     fun `repeat of the same song counts as song end`() {
         val g = FocusGuard()
+        g.onKidAction(0)
         g.run(0, 10_000) { playing("a", 0, 0) }
         g.update(150_000, playing("a", 0, 0)) // läuft, Schätzung 150 s
         assertEquals(FocusState.Free, g.update(151_000, playing("a", 0, 151_000))) // neu gestartet
@@ -41,6 +62,7 @@ class FocusGuardTest {
     @Test
     fun `stopping or pausing for 3 s ends the song`() {
         val g = FocusGuard()
+        g.onKidAction(0)
         g.run(0, 10_000) { playing("a") }
         g.update(11_000, PlaybackSnapshot("a", false))
         assertTrue(g.update(13_000, PlaybackSnapshot("a", false)) is FocusState.Chosen)
@@ -84,6 +106,7 @@ class FocusGuardTest {
     @Test
     fun `parents can release`() {
         val g = FocusGuard()
+        g.onKidAction(0)
         g.run(0, 10_000) { playing("a") }
         g.release()
         assertEquals(FocusState.Free, g.state)

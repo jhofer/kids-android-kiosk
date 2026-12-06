@@ -269,9 +269,10 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
 - Maximale Lautstärke in % (wird per `AudioManager` laufend durchgesetzt, auch bei Hardware-Tasten)
 - Schlaf-Timer (Wiedergabe stoppt X Minuten nach dem Start; erneutes Tippen verlängert nicht)
-- **Fokus-Modus** (gegen Zapping, Standard an): Läuft dasselbe Lied 10 s, schaltet KidsPlayer den
-  Bildschirm aus (`lockNow`, Device Owner). Wird er wieder eingeschaltet, ist er schwarz, reagiert
-  nicht und geht nach 5 s wieder aus – bis das Lied zu Ende ist. Wird 60 s lang gezappt, ohne dass
+- **Fokus-Modus** (gegen Zapping, Standard an): Läuft ein vom Kind angetipptes Lied 10 s, schaltet
+  KidsPlayer den Bildschirm aus. Wird er wieder eingeschaltet, ist er schwarz (kleiner roter Punkt
+  oben links), reagiert nicht und geht nach wenigen Sekunden wieder aus – bis das Lied zu Ende ist.
+  Danach spielt das Album normal weiter, ohne erneut zu sperren; erst eine neue Wahl sperrt wieder. Wird 60 s lang gezappt, ohne dass
   ein Lied gewählt wird: Musik aus, Bildschirm aus, 5 min gesperrt. Die Eltern-Ecke funktioniert
   auch auf dem schwarzen Bildschirm; im Elternbereich „Sperre jetzt aufheben" oder ganz ausschalten.
 - **Tageslimit** (Standard 90 min, wählbar Aus/30/60/90/120/180): gezählt wird nur echte Wiedergabe;

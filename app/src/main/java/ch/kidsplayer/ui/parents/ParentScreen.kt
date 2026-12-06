@@ -173,7 +173,8 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                     Switch(checked = s.focusMode, onCheckedChange = actions::setFocusMode)
                 }
                 Text(
-                    "Läuft dasselbe Lied 10 s, geht der Bildschirm aus und bleibt schwarz, bis das Lied zu Ende ist. " +
+                    "Läuft ein angetipptes Lied 10 s, geht der Bildschirm aus und bleibt schwarz, bis das Lied zu Ende ist. " +
+                        "Danach spielt das Album weiter, ohne erneut zu sperren. " +
                         "Wird 60 s lang gezappt, stoppt die Musik und alles ist 5 min gesperrt. " +
                         "Eltern-Ecke funktioniert auch auf dem schwarzen Bildschirm.",
                     style = MaterialTheme.typography.bodySmall,
