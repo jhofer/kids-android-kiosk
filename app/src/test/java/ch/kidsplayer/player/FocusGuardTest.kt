@@ -104,6 +104,38 @@ class FocusGuardTest {
     }
 
     @Test
+    fun `after the song the minute only starts when the kid navigates`() {
+        val g = FocusGuard()
+        g.onKidAction(0)
+        g.run(0, 10_000) { playing("a") }
+        // Lied zu Ende, Album läuft 10 min von selbst weiter: keine Sperre, keine Zeit verbraucht.
+        assertEquals(FocusState.Free, g.run(200_000, 800_000) { playing("b", 0, 200_000) })
+        // Jetzt navigiert das Kind: 59 s lang alle 5 s etwas anderes → noch frei.
+        var t = 800_000L
+        var n = 0
+        while (t < 859_000) {
+            if ((t - 800_000) % 5_000 == 0L) { g.onKidAction(t); n++ }
+            assertEquals(FocusState.Free, g.update(t, playing("z$n", 0, t)))
+            t += 1_000
+        }
+        // Nach 1 min Zapping: Sperre.
+        g.onKidAction(860_000)
+        assertTrue(g.update(860_000, playing("z99", 0, 860_000)) is FocusState.Penalty)
+    }
+
+    @Test
+    fun `choosing a song within the minute locks the screen again`() {
+        val g = FocusGuard()
+        g.onKidAction(0)
+        g.run(0, 10_000) { playing("a") }
+        g.update(200_000, playing("b", 0, 200_000))
+        g.onKidAction(300_000)
+        g.onKidAction(320_000)
+        g.update(320_000, playing("c", 0, 320_000))
+        assertEquals(FocusState.Chosen("c"), g.run(321_000, 330_000) { playing("c", 0, 320_000) })
+    }
+
+    @Test
     fun `parents can release`() {
         val g = FocusGuard()
         g.onKidAction(0)
