@@ -36,6 +36,8 @@ class FocusController(
     private val player: MusicPlayer,
     private val kiosk: KioskManager,
     private val enabled: Flow<Boolean>,
+    /** (Lied gewählt nach, Zapping-Sperre nach) in Sekunden. */
+    private val timings: Flow<Pair<Int, Int>>,
 ) {
     private val guard = FocusGuard()
     private var isEnabled = true
@@ -82,6 +84,12 @@ class FocusController(
             enabled.collect { on ->
                 isEnabled = on
                 if (!on) release()
+            }
+        }
+        scope.launch {
+            timings.collect { (choose, zap) ->
+                guard.chooseMs = choose * 1_000L
+                guard.zapLimitMs = zap * 1_000L
             }
         }
         scope.launch {

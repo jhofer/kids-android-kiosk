@@ -68,6 +68,9 @@ interface ParentActions {
     fun setDailyLimit(minutes: Int)
     fun setFocusMode(enabled: Boolean)
     fun releaseFocusLock()
+    fun setFocusChooseSec(sec: Int)
+    fun setFocusZapSec(sec: Int)
+    fun setShakeToStop(enabled: Boolean)
     fun grantExtraTime(minutes: Int)
     fun resetDailyUsage()
     fun setNightLock(enabled: Boolean, start: Int, end: Int)
@@ -187,13 +190,25 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                     Switch(checked = s.focusMode, onCheckedChange = actions::setFocusMode)
                 }
                 Text(
-                    "Läuft ein angetipptes Lied 10 s, geht der Bildschirm aus und bleibt schwarz, bis das Lied zu Ende ist. " +
+                    "Läuft ein angetipptes Lied ${s.focusChooseSec} s, geht der Bildschirm aus und bleibt schwarz, bis das Lied zu Ende ist. " +
                         "Danach spielt das Album weiter, ohne erneut zu sperren. " +
-                        "Wird 60 s lang gezappt, stoppt die Musik und alles ist 5 min gesperrt. " +
+                        "Wird ${secText(s.focusZapSec)} lang gezappt, stoppt die Musik und alles ist 5 min gesperrt. " +
+                        "Balken am Rand: links bis der Bildschirm ausgeht, rechts bis zur Zapping-Sperre. " +
                         "Eltern-Ecke funktioniert auch auf dem schwarzen Bildschirm.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                Text("Bildschirm aus nach", style = MaterialTheme.typography.labelLarge)
+                SecondsChips(CHOOSE_OPTIONS, s.focusChooseSec, actions::setFocusChooseSec)
+                Text("Zapping-Sperre nach", style = MaterialTheme.typography.labelLarge)
+                SecondsChips(ZAP_OPTIONS, s.focusZapSec, actions::setFocusZapSec)
                 OutlinedButton(onClick = actions::releaseFocusLock) { Text("Sperre jetzt aufheben") }
+            }
+
+            Section("Schütteln") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Handy schütteln stoppt die Musik", Modifier.weight(1f))
+                    Switch(checked = s.shakeToStop, onCheckedChange = actions::setShakeToStop)
+                }
             }
 
             Section("Tageslimit (Hörzeit pro Tag)") {
@@ -304,6 +319,20 @@ private fun NightLockEditor(s: Settings, actions: ParentActions) {
         ) { Text("Übernehmen") }
     }
 }
+
+private fun secText(sec: Int) = if (sec % 60 == 0) "${sec / 60} min" else "$sec s"
+
+@Composable
+private fun SecondsChips(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { sec ->
+            FilterChip(selected = selected == sec, onClick = { onSelect(sec) }, label = { Text(secText(sec)) })
+        }
+    }
+}
+
+private val CHOOSE_OPTIONS = listOf(5, 10, 20, 30, 60)
+private val ZAP_OPTIONS = listOf(30, 60, 120, 300)
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {

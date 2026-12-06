@@ -38,8 +38,9 @@ data class FocusProgress(val choose: Float? = null, val zap: Float? = null)
  *   angetippt wurde.
  */
 class FocusGuard(
-    private val chooseMs: Long = 10_000,
-    private val zapLimitMs: Long = 60_000,
+    /** Im Elternbereich einstellbar. */
+    var chooseMs: Long = 10_000,
+    var zapLimitMs: Long = 60_000,
     private val zapIdleMs: Long = 30_000,
     private val penaltyMs: Long = 5 * 60_000,
     private val endPauseMs: Long = 3_000,

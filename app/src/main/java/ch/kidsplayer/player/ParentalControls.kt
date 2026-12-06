@@ -40,6 +40,10 @@ class ParentalControls(
     private val _usedTodayMin = MutableStateFlow(0)
     val usedTodayMin: StateFlow<Int> = _usedTodayMin.asStateFlow()
 
+    private val _limitProgress = MutableStateFlow<Float?>(null)
+    /** Wie viel vom Tageslimit verbraucht ist (0..1), `null` = kein Limit – für den Balken. */
+    val limitProgress: StateFlow<Float?> = _limitProgress.asStateFlow()
+
     private val sleepTimer = SleepTimer { SystemClock.elapsedRealtime() }
     private var current = Settings()
 
@@ -117,6 +121,7 @@ class ParentalControls(
             sleepTimer.cancel()
         }
         _timeUp.value = up
+        _limitProgress.value = if (usageLoaded) usage.limitFraction(today(), current.dailyLimitMinutes) else null
 
         val night = current.nightLockEnabled &&
             NightWindow(current.nightStartMinutes, current.nightEndMinutes).isActive(now())

@@ -17,6 +17,13 @@ data class DailyUsage(val date: String = "", val usedMs: Long = 0, val extraMs: 
     fun limitReached(today: String, limitMinutes: Int): Boolean =
         limitMinutes > 0 && forDay(today).let { it.usedMs >= limitMinutes * 60_000L + it.extraMs }
 
+    /** Anteil des heutigen Limits (inkl. Extra-Zeit), der schon gehört wurde; `null` = kein Limit. */
+    fun limitFraction(today: String, limitMinutes: Int): Float? {
+        if (limitMinutes <= 0) return null
+        val d = forDay(today)
+        return (d.usedMs.toFloat() / (limitMinutes * 60_000L + d.extraMs)).coerceIn(0f, 1f)
+    }
+
     fun extraMinutes(today: String): Int = (forDay(today).extraMs / 60_000).toInt()
 }
 

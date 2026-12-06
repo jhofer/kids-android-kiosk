@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.kidsplayer.player.FocusProgress
 import ch.kidsplayer.player.FocusState
 import ch.kidsplayer.ui.common.Blackout
 import ch.kidsplayer.ui.common.FocusBars
@@ -45,6 +46,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val trackPosition by vm.trackPosition.collectAsStateWithLifecycle()
     val focus by vm.focusState.collectAsStateWithLifecycle()
     val focusProgress by vm.focusProgress.collectAsStateWithLifecycle()
+    val limitProgress by vm.limitProgress.collectAsStateWithLifecycle()
     var showBtPicker by rememberSaveable { mutableStateOf(false) }
 
     val kidsScreen = screen is Screen.Home || screen is Screen.Player
@@ -114,7 +116,9 @@ fun KidsPlayerRoot(vm: MainViewModel) {
             }
 
             // Fokus-Modus: Balken am Rand zeigen, wann die automatische Sperre kommt.
-            if (focus == FocusState.Free && kidsScreen && !night) FocusBars(focusProgress)
+            if (kidsScreen && !night) {
+                FocusBars(if (focus == FocusState.Free) focusProgress else FocusProgress(), limitProgress)
+            }
 
             // Fokus-Modus: Lied gewählt / Zapping-Sperre → nur Schwarz, alle Taps werden geschluckt.
             if (focus != FocusState.Free && kidsScreen) Blackout()

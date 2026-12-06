@@ -86,6 +86,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     /** Fokus-Modus: Lied gewählt oder Zapping-Sperre → Kinder sehen nur Schwarz. */
     val focusState: StateFlow<FocusState> = c.focus.state
     val focusProgress: StateFlow<FocusProgress> = c.focus.progress
+    val limitProgress: StateFlow<Float?> = c.parentalControls.limitProgress
 
     /** "3/22": Position des laufenden Titels, nur wenn ein Album gewählt wurde. */
     val trackPosition: StateFlow<TrackPosition?> = combine(_screen, player) { s, p ->
@@ -308,6 +309,18 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     override fun setFocusMode(enabled: Boolean) {
         viewModelScope.launch { c.settings.setFocusMode(enabled) }
+    }
+
+    override fun setFocusChooseSec(sec: Int) {
+        viewModelScope.launch { c.settings.setFocusChooseSec(sec) }
+    }
+
+    override fun setFocusZapSec(sec: Int) {
+        viewModelScope.launch { c.settings.setFocusZapSec(sec) }
+    }
+
+    override fun setShakeToStop(enabled: Boolean) {
+        viewModelScope.launch { c.settings.setShakeToStop(enabled) }
     }
 
     override fun releaseFocusLock() = c.focus.release()

@@ -45,4 +45,12 @@ class DailyUsageTest {
     fun `negative deltas are ignored`() {
         assertEquals(10_000, DailyUsage(day1, 10_000).plus(day1, -60_000).usedMs)
     }
+
+    @Test
+    fun `limit fraction includes extra time, none without limit`() {
+        val u = DailyUsage("2026-12-06", usedMs = 30 * 60_000L, extraMs = 30 * 60_000L)
+        assertEquals(0.5f, u.limitFraction("2026-12-06", 30)!!, 0.001f)
+        assertEquals(0f, u.limitFraction("2026-12-07", 30)!!, 0.001f)
+        assertEquals(null, u.limitFraction("2026-12-06", 0))
+    }
 }

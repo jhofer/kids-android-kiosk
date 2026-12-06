@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import ch.kidsplayer.player.BluetoothAudio
 import ch.kidsplayer.player.ContentGuard
 import ch.kidsplayer.player.NotAuthorizedException
+import ch.kidsplayer.player.ShakeToStop
 import ch.kidsplayer.player.SpotifyConnector
 import ch.kidsplayer.player.SpotifyWebApi
 import ch.kidsplayer.player.WebApiException
@@ -71,6 +72,13 @@ class AppContainer(val app: Application) {
         player = musicPlayer,
         kiosk = kiosk,
         enabled = settings.settings.map { it.focusMode }.distinctUntilChanged(),
+        timings = settings.settings.map { it.focusChooseSec to it.focusZapSec }.distinctUntilChanged(),
+    )
+    val shakeToStop = ShakeToStop(
+        context = app,
+        scope = appScope,
+        player = musicPlayer,
+        enabled = settings.settings.map { it.shakeToStop }.distinctUntilChanged(),
     )
     val albumTracks by lazy { AlbumTrackIndex(spotifyWebApi) }
     val parentalControls = ParentalControls(
@@ -92,6 +100,7 @@ class KidsPlayerApp : Application() {
         container.parentalControls.start()
         container.bluetooth.start()
         container.focus.start()
+        container.shakeToStop.start()
         // Verbindung zu Spotify halten, solange der Prozess lebt; beim Zurückkehren in den
         // Vordergrund sicherstellen, dass sie steht (connect() ist idempotent).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
