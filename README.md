@@ -269,6 +269,11 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
 - Maximale Lautstärke in % (wird per `AudioManager` laufend durchgesetzt, auch bei Hardware-Tasten)
 - Schlaf-Timer (Wiedergabe stoppt X Minuten nach dem Start; erneutes Tippen verlängert nicht)
+- **Kein Spotify-Autoplay**: Nach dem letzten Lied spielt Spotify sonst fremde, ähnliche Lieder.
+  „Weiter“ beim letzten Lied (z. B. Single) beginnt das Album von vorn; läuft ein Album von selbst
+  zu Ende, stoppt die Musik und Play beginnt es von vorn. Erkennung: Album des Lieds bzw. bei
+  Playlists Kontext-Typ `music_autoplay`. Auf dem P30 Pro geprüft: Single + Weiter. TODO(Gerät):
+  Album bis zum Ende laufen lassen; Playlist-Kachel.
 - **Fokus-Modus** (gegen Zapping, Standard an): Läuft ein vom Kind angetipptes Lied 10 s, schaltet
   KidsPlayer den Bildschirm aus. Wird er wieder eingeschaltet, ist er schwarz (kleiner roter Punkt
   oben links), reagiert nicht und geht nach wenigen Sekunden wieder aus – bis das Lied zu Ende ist.

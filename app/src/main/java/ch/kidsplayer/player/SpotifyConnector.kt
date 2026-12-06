@@ -170,11 +170,26 @@ class SpotifyConnector(
         lastImageUri = null
     }
 
+    private val contentGuard = ContentGuard()
+    @Volatile private var playerContextUri: String? = null
+    @Volatile private var playerContextAutoplay = false
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastTrackAlbumUri: String? = null
+    private var lastPaused = true
+    /** Ein fremdes Lied, das während der Schonfrist kam, sonst nie mehr geprüft würde. */
+    private val recheckContent = Runnable { guardContent(lastTrackAlbumUri, lastPaused) }
+
     private fun subscribePlayerState(r: SpotifyAppRemote) {
         val sub = r.playerApi.subscribeToPlayerState()
         sub.setEventCallback { ps -> onPlayerState(r, ps) }
         sub.setErrorCallback { t -> Log.w(TAG, "PlayerState-Abo Fehler", t) }
         playerStateSub = sub
+        r.playerApi.subscribeToPlayerContext().setEventCallback { ctx ->
+            Log.i(TAG, "Wiedergabe-Kontext: ${ctx.uri} (${ctx.type})")
+            playerContextUri = ctx.uri
+            playerContextAutoplay = ctx.type == "music_autoplay"
+            guardContent(lastTrackAlbumUri, lastPaused)
+        }
     }
 
     private fun onPlayerState(r: SpotifyAppRemote, ps: PlayerState) {
@@ -191,12 +206,36 @@ class SpotifyConnector(
                 repeatOne = ps.playbackOptions?.repeatMode == Repeat.ONE,
             )
         }
+        guardContent(track?.album?.uri, ps.isPaused)
         val imageUri = track?.imageUri
         if (imageUri != null && imageUri.raw != lastImageUri) {
             lastImageUri = imageUri.raw
             val call = r.imagesApi.getImage(imageUri, Image.Dimension.LARGE)
             call.setResultCallback { bitmap -> _state.update { s -> s.copy(cover = bitmap) } }
             call.setErrorCallback { t -> Log.w(TAG, "Cover nicht geladen", t) }
+        }
+    }
+
+    /** Kein Spotify-Autoplay: fremde Lieder nach dem Ende des Gewählten verhindern. */
+    private fun guardContent(trackAlbumUri: String?, paused: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        lastTrackAlbumUri = trackAlbumUri
+        lastPaused = paused
+        mainHandler.removeCallbacks(recheckContent)
+        if (now < contentGuard.graceUntil) {
+            mainHandler.postDelayed(recheckContent, contentGuard.graceUntil - now + 200)
+            return
+        }
+        when (contentGuard.onState(now, trackAlbumUri, playerContextUri, paused, playerContextAutoplay)) {
+            ContentGuard.Action.NONE -> Unit
+            ContentGuard.Action.RESTART -> contentGuard.contextUri?.let {
+                Log.i(TAG, "Fremdes Lied nach Weiter → $it von vorn")
+                play(it)
+            }
+            ContentGuard.Action.STOP -> {
+                Log.i(TAG, "Gewähltes zu Ende, fremdes Lied (Autoplay) → Stopp")
+                pause()
+            }
         }
     }
 
@@ -212,6 +251,7 @@ class SpotifyConnector(
         }
         _state.update { it.copy(cover = null) }
         lastImageUri = null
+        contentGuard.onPlay(uri, android.os.SystemClock.elapsedRealtime())
         r.playerApi.play(uri).setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
         // Neue Auswahl startet ohne Dauerschleife – sonst liefe unbemerkt das erste Lied endlos.
         if (_state.value.repeatOne) setRepeatOne(false)
@@ -222,7 +262,9 @@ class SpotifyConnector(
     }
 
     override fun resume() {
-        connected?.playerApi?.resume()
+        // Album war zu Ende (Autoplay gestoppt): von vorn statt mit dem fremden Lied weiter.
+        val restart = contentGuard.contextUri?.takeIf { contentGuard.restartPending }
+        if (restart != null) play(restart) else connected?.playerApi?.resume()
     }
 
     override fun togglePause() {
@@ -230,6 +272,7 @@ class SpotifyConnector(
     }
 
     override fun next() {
+        contentGuard.onNext(android.os.SystemClock.elapsedRealtime())
         connected?.playerApi?.skipNext()
     }
 
