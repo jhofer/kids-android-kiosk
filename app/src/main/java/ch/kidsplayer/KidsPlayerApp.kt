@@ -4,9 +4,13 @@ import android.app.Application
 import ch.kidsplayer.config.ConfigRepository
 import ch.kidsplayer.data.CoverCache
 import ch.kidsplayer.data.SettingsStore
+import ch.kidsplayer.data.SpotifyTokenStore
 import ch.kidsplayer.kiosk.KioskManager
 import ch.kidsplayer.player.ParentalControls
+import ch.kidsplayer.player.NotAuthorizedException
 import ch.kidsplayer.player.SpotifyConnector
+import ch.kidsplayer.player.SpotifyWebApi
+import ch.kidsplayer.player.WebApiException
 import ch.kidsplayer.player.VolumeEnforcer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -22,10 +26,24 @@ class AppContainer(val app: Application) {
 
     val settings = SettingsStore(app, BuildConfig.DEFAULT_CONFIG_URL)
     val coverCache = CoverCache(File(app.filesDir, "covers"))
+    val spotifyTokens = SpotifyTokenStore(app)
+    val spotifyWebApi = SpotifyWebApi(spotifyTokens, BuildConfig.SPOTIFY_CLIENT_ID)
     val configRepository = ConfigRepository(
         cacheFile = File(app.filesDir, "config-cache.json"),
         readBundled = { app.assets.open("default-config.json").bufferedReader().use { it.readText() } },
         coverCache = coverCache,
+        albumCacheFile = File(app.filesDir, "playlist-albums-cache.json"),
+        albumSource = spotifyWebApi,
+        errorText = { id, e ->
+            when {
+                e is NotAuthorizedException -> "Playlist-Alben: bitte „Spotify neu autorisieren“ (Playlist-Rechte fehlen)."
+                e is WebApiException && e.status == 403 ->
+                    "Playlist $id gehört nicht dem angemeldeten Spotify-Konto (Spotify erlaubt nur eigene/kollaborative Playlists)."
+                e is WebApiException && e.status == 404 -> "Playlist $id nicht gefunden."
+                e is WebApiException && e.status == 429 -> "Playlist $id: Spotify-Limit erreicht, später erneut versuchen."
+                else -> "Playlist $id nicht geladen: ${e.message} – zuletzt bekannte Alben bleiben."
+            }
+        },
     )
     val musicPlayer = SpotifyConnector(
         context = app,

@@ -211,6 +211,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         if (url.isNullOrBlank()) {
             _parentMessage.value = "Keine Config-URL gesetzt – es wird die lokale Kopie verwendet."
             c.configRepository.loadLocal()
+            c.configRepository.refreshPlaylists()
             return
         }
         _parentMessage.value = "Lade Inhalte …"
@@ -236,11 +237,22 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     fun onSpotifyAuthResult(outcome: SpotifyAuth.Outcome) {
         _parentMessage.value = when (outcome) {
-            SpotifyAuth.Outcome.Success -> "Spotify autorisiert – verbinde neu …"
+            is SpotifyAuth.Outcome.Success -> "Spotify autorisiert – verbinde neu …"
             SpotifyAuth.Outcome.Cancelled -> "Autorisierung abgebrochen"
             is SpotifyAuth.Outcome.Failed -> "Autorisierung fehlgeschlagen: ${outcome.reason}"
         }
-        if (outcome == SpotifyAuth.Outcome.Success) c.musicPlayer.reconnectNow()
+        if (outcome is SpotifyAuth.Outcome.Success) {
+            c.musicPlayer.reconnectNow()
+            viewModelScope.launch {
+                val token = outcome.accessToken
+                if (token.isNullOrBlank()) {
+                    _parentMessage.value = "Spotify autorisiert, aber ohne Web-API-Token – Playlist-Alben nicht verfügbar."
+                    return@launch
+                }
+                c.spotifyTokens.save(token, outcome.expiresInSec, outcome.refreshToken)
+                c.configRepository.refreshPlaylists()
+            }
+        }
     }
 
     fun onSpotifyAuthUnavailable(reason: String) {

@@ -7,6 +7,12 @@ import kotlinx.serialization.Serializable
 data class ContentConfig(
     val version: Int = 1,
     val items: List<ContentItem> = emptyList(),
+    /**
+     * Playlists (Link wie "https://open.spotify.com/playlist/…" oder "spotify:playlist:…"), deren Alben
+     * als Kacheln erscheinen: jedes Album, aus dem mindestens ein Lied in der Playlist ist.
+     * Wegen der Web-API-Regeln nur für Playlists des angemeldeten Spotify-Kontos (oder als Mitbearbeiter).
+     */
+    val playlistAlbums: List<String> = emptyList(),
 )
 
 @Serializable

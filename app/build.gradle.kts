@@ -20,6 +20,21 @@ val spotifyClientId = localProp("SPOTIFY_CLIENT_ID")
 val spotifyRedirectUri = localProp("SPOTIFY_REDIRECT_URI", "kidsplayer://callback")
 val redirect = URI(spotifyRedirectUri)
 
+// Spotify App Remote SDK: das AAR aus libs/spotify-app-remote/ direkt in die App einbinden.
+// (AGP 9 verbietet lokale AARs in Library-Modulen, sobald diese selbst als AAR gebündelt werden.)
+// Fehlt es, wird gegen die Stubs im Modul :libs:spotify-app-remote kompiliert.
+val spotifyRemoteAar: File? = rootProject.file("libs/spotify-app-remote")
+    .listFiles { f -> f.name.startsWith("spotify-app-remote") && f.name.endsWith(".aar") }
+    ?.maxByOrNull { it.name }
+if (spotifyRemoteAar == null) {
+    logger.warn(
+        "WARNUNG: Spotify App Remote AAR fehlt in libs/spotify-app-remote/ – es wird gegen Stubs gebaut. " +
+            "Die App kann so KEINE Musik abspielen. Siehe README, Abschnitt 'Spotify SDK'.",
+    )
+} else {
+    logger.lifecycle("Spotify App Remote SDK: ${spotifyRemoteAar.name}")
+}
+
 android {
     namespace = "ch.kidsplayer"
     compileSdk {
@@ -86,8 +101,14 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    // Spotify: App Remote SDK (lokales AAR-Modul) + Auth Library (Maven Central)
-    implementation(project(":libs:spotify-app-remote"))
+    // Spotify: App Remote SDK (lokales AAR, sonst Stubs) + Auth Library (Maven Central)
+    if (spotifyRemoteAar != null) {
+        implementation(files(spotifyRemoteAar))
+        // Das App Remote SDK braucht Gson zur Laufzeit (siehe Spotify-Doku).
+        implementation(libs.gson)
+    } else {
+        implementation(project(":libs:spotify-app-remote"))
+    }
     implementation(libs.spotify.auth)
 
     testImplementation(libs.junit)

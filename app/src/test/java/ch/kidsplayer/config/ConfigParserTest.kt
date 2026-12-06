@@ -102,7 +102,7 @@ class ConfigParserTest {
     fun `bundled default and docs example parse`() {
         for (path in listOf("src/main/assets/default-config.json", "../docs/config.example.json")) {
             val r = ok(java.io.File(path).readText())
-            assertTrue(path, r.config.items.isNotEmpty())
+            assertTrue(path, r.config.items.isNotEmpty() || r.config.playlistAlbums.isNotEmpty())
             assertEquals(path, 0, r.skipped)
         }
     }

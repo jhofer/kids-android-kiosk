@@ -22,5 +22,8 @@
       "coverUrl": "https://example.blob.core.windows.net/kidsplayer/mond.jpg",
       "color": "#B9A7F2"
     }
+  ],
+  "playlistAlbums": [
+    "https://open.spotify.com/playlist/ErsetzeMitPlaylistId02"
   ]
 }

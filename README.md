@@ -26,14 +26,14 @@ ausschliesslich KidsPlayer (und Spotify im Hintergrund).
 │   └── ui/                     MainViewModel, home/, player/, parents/, night/, common/, theme/
 ├── app/src/main/assets/default-config.json   mitgelieferte Fallback-Config
 ├── app/src/test/…              Unit-Tests
-├── libs/spotify-app-remote/    lokales Modul für das App-Remote-AAR (+ Stubs, falls AAR fehlt)
+├── libs/spotify-app-remote/    App-Remote-AAR (von app/ direkt eingebunden) + Stub-Modul, falls es fehlt
 └── docs/config.example.json    Beispiel-Config
 ```
 
 ## Bauen
 
 1. Android SDK installieren (Android Studio oder `cmdline-tools`), JDK 17+.
-2. **Spotify App Remote SDK** herunterladen (siehe unten) und nach `libs/spotify-app-remote/` legen.
+2. **Spotify App Remote SDK** liegt bereits in `libs/spotify-app-remote/` (siehe unten).
 3. `local.properties` im Projektwurzelverzeichnis anlegen (wird **nicht** eingecheckt):
 
    ```properties
@@ -56,10 +56,11 @@ ausschliesslich KidsPlayer (und Spotify im Hintergrund).
 
 ### Spotify SDK (App Remote)
 
-Das App Remote SDK ist **nicht** auf Maven Central. Lade es aus den GitHub-Releases von
-<https://github.com/spotify/android-sdk/releases> (Datei `spotify-app-remote-release-<version>.aar`)
-und lege die Datei direkt in `libs/spotify-app-remote/`. Das Modul erkennt sie automatisch und fügt
-auch die nötige Gson-Abhängigkeit hinzu.
+Das App Remote SDK ist **nicht** auf Maven Central. Es liegt deshalb direkt im Repo:
+`libs/spotify-app-remote/spotify-app-remote-release-0.8.0.aar` (aus den GitHub-Releases von
+<https://github.com/spotify/android-sdk/releases>, Apache-2.0). Für ein Update die neue
+`spotify-app-remote-release-<version>.aar` in denselben Ordner legen (die alte entfernen). Das Modul
+erkennt sie automatisch und fügt auch die nötige Gson-Abhängigkeit hinzu.
 
 > Liegt **kein** AAR im Ordner, baut das Projekt trotzdem – gegen kleine API-Stubs in
 > `libs/spotify-app-remote/src/stub`. Die App zeigt dann dauerhaft das „Musik schläft"-Symbol und der
@@ -205,6 +206,33 @@ Beispiel: [`docs/config.example.json`](docs/config.example.json)
 
 Ungültige Einträge (z. B. falsche URI) werden übersprungen; der Elternbereich meldet, wie viele.
 
+### Alben aus einer Playlist (`playlistAlbums`)
+
+Statt jedes Album einzeln einzutragen, kann man Playlists angeben. Die App zeigt dann **jedes Album,
+aus dem mindestens ein Lied in der Playlist ist**, als eigene Kachel (Cover und Titel von Spotify,
+Reihenfolge wie in der Playlist, ohne Doppelte). Feste `items` stehen vorne, die Playlist-Alben dahinter.
+
+```json
+{
+  "version": 1,
+  "items": [],
+  "playlistAlbums": [
+    "https://open.spotify.com/playlist/3pizv2RqLqvEpse8ycJV8t?si=…"
+  ]
+}
+```
+
+- Erlaubt sind geteilte Links (*Teilen → Link kopieren*, Parameter wie `?si=` stören nicht) oder
+  `spotify:playlist:<ID>`.
+- Gelesen wird über die **Spotify Web API** mit dem Login aus dem Elternbereich
+  („Spotify neu autorisieren“ – nach dem Update einmal nötig, wegen der zusätzlichen
+  Playlist-Rechte). Seit 2026 erlaubt Spotify Apps im *Development Mode* nur Playlists, die dem
+  angemeldeten Konto **gehören** oder bei denen es **Mitbearbeiter** ist. Für fremde Playlists:
+  in Spotify in eine eigene Playlist kopieren und deren Link eintragen.
+- Die Alben werden beim Start und bei „Inhalte neu laden“ aktualisiert und in
+  `filesDir/playlist-albums-cache.json` zwischengespeichert – offline bleiben die zuletzt
+  bekannten Alben sichtbar. Fehler (fremde Playlist, fehlende Autorisierung) zeigt der Elternbereich.
+
 **Lade-Reihenfolge:** Remote-URL → lokaler Cache der letzten erfolgreichen Version →
 `assets/default-config.json`. Cover werden in `filesDir/covers` gespeichert, damit die Übersicht
 auch offline vollständig ist. „Inhalte neu laden" im Elternbereich holt die Datei sofort neu.
@@ -245,9 +273,8 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 
 ## Bekannte offene Punkte / TODO
 
-- **App Remote SDK-Version** ungeprüft: Das AAR konnte in der Build-Umgebung nicht geladen werden;
-  der Code ist gegen die API von App Remote 0.8.x geschrieben (Stubs in `libs/spotify-app-remote/src/stub`).
-  Nach dem Einlegen des echten AARs einmal bauen – Abweichungen zeigen sich als Compile-Fehler.
+- **App Remote SDK 0.8.0** ist eingebunden. Die im `SpotifyConnector` genutzte API wurde per `javap`
+  gegen das echte AAR abgeglichen; die Wiedergabe auf einem echten Gerät ist noch ungeprüft.
 - **Spotify Auth 5.0.0** ist eingebunden (aktuell auf Maven Central). Der Redirect-Intent-Filter
   wird im App-Manifest ergänzt, da die Lib keine Manifest-Platzhalter mehr nutzt.
 - **Spotify-Oberfläche im Kiosk:** Spotify ist Lock-Task-Paket. Falls Spotify beim Verbinden seine

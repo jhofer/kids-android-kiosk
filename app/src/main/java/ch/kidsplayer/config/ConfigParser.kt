@@ -39,7 +39,11 @@ object ConfigParser {
         }
         val seen = HashSet<String>()
         val valid = raw.items.mapNotNull { normalize(it) }.filter { seen.add(it.id) }
-        return Result.Ok(raw.copy(items = valid), skipped = raw.items.size - valid.size)
+        // Playlist-Links auf die kanonische URI bringen; ungültige zählen als übersprungen.
+        val playlists = raw.playlistAlbums.mapNotNull { SpotifyLinks.playlistId(it) }
+            .map { "spotify:playlist:$it" }.distinct()
+        val skipped = raw.items.size - valid.size + raw.playlistAlbums.count { SpotifyLinks.playlistId(it) == null }
+        return Result.Ok(raw.copy(items = valid, playlistAlbums = playlists), skipped = skipped)
     }
 
     fun isValidSpotifyUri(uri: String): Boolean = spotifyUriRegex.matches(uri.trim())
