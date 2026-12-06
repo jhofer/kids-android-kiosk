@@ -68,6 +68,7 @@ interface ParentActions {
     fun stopKiosk()
     fun startKiosk()
     fun removeDeviceOwner()
+    fun openBluetoothSettings()
 }
 
 private val SLEEP_OPTIONS = listOf(0, 15, 30, 45, 60, 90)
@@ -159,6 +160,15 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
             }
 
             Section("Nachtsperre") { NightLockEditor(s, actions) }
+
+            Section("Bluetooth") {
+                Text(
+                    "Die Kinder können gekoppelte Kopfhörer und Lautsprecher selbst wählen (Knopf oben rechts " +
+                        "in der Übersicht). Neue Geräte hier koppeln – im Kiosk vorher „Kiosk beenden (Wartung)“.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = actions::openBluetoothSettings) { Text("Bluetooth-Einstellungen öffnen") }
+            }
 
             Section("Kiosk-Modus") {
                 val k = state.kiosk

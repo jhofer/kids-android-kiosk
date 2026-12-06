@@ -1,14 +1,17 @@
 package ch.kidsplayer
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -59,10 +62,12 @@ class MainActivity : ComponentActivity() {
                         UiEvent.StopKiosk -> container.kiosk.stopForMaintenance(this@MainActivity)
                         UiEvent.StartKiosk -> container.kiosk.resume(this@MainActivity)
                         UiEvent.RemoveDeviceOwner -> container.kiosk.removeDeviceOwner(this@MainActivity)
+                        UiEvent.OpenBluetoothSettings -> openBluetoothSettings()
                     }
                 }
             }
         }
+        requestBluetoothPermissionIfNeeded()
         setContent {
             KidsPlayerTheme {
                 // Zurück-Taste führt nie aus der App heraus, höchstens zur Übersicht.
@@ -72,11 +77,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Android 12+ ohne Device Owner: einmal nach der Bluetooth-Berechtigung fragen. */
+    private val btPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { container.bluetooth.start() }
+
+    private fun requestBluetoothPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !container.bluetooth.hasConnectPermission() &&
+            !container.kiosk.isDeviceOwner
+        ) {
+            btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+    }
+
+    private fun openBluetoothSettings() {
+        if (container.kiosk.isLockTaskActive) {
+            vm.showParentMessage("Zum Koppeln zuerst „Kiosk beenden (Wartung)“ – die Einstellungen sind im Kiosk gesperrt.")
+            return
+        }
+        runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+    }
+
     override fun onResume() {
         super.onResume()
         handler.removeCallbacks(reclaimForeground)
         // Kiosk (Lock-Task) betreten, falls Device Owner und nicht im Wartungsmodus.
         container.kiosk.enterIfPossible(this)
+        container.bluetooth.refresh()
     }
 
     override fun onStop() {

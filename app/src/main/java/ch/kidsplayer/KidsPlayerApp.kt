@@ -7,6 +7,7 @@ import ch.kidsplayer.data.SettingsStore
 import ch.kidsplayer.data.SpotifyTokenStore
 import ch.kidsplayer.kiosk.KioskManager
 import ch.kidsplayer.player.ParentalControls
+import ch.kidsplayer.player.BluetoothAudio
 import ch.kidsplayer.player.NotAuthorizedException
 import ch.kidsplayer.player.SpotifyConnector
 import ch.kidsplayer.player.SpotifyWebApi
@@ -52,6 +53,7 @@ class AppContainer(val app: Application) {
         scope = appScope,
     )
     val kiosk = KioskManager(app, MainActivity::class.java)
+    val bluetooth = BluetoothAudio(app, appScope)
     val parentalControls = ParentalControls(
         scope = appScope,
         settings = settings.settings,
@@ -68,6 +70,7 @@ class KidsPlayerApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.parentalControls.start()
+        container.bluetooth.start()
         // Verbindung zu Spotify halten, solange der Prozess lebt; beim Zurückkehren in den
         // Vordergrund sicherstellen, dass sie steht (connect() ist idempotent).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

@@ -12,8 +12,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.kidsplayer.ui.common.BluetoothButton
+import ch.kidsplayer.ui.common.BluetoothPicker
 import ch.kidsplayer.ui.common.HiddenParentCorner
 import ch.kidsplayer.ui.common.MusicSleeping
 import ch.kidsplayer.ui.home.HomeScreen
@@ -32,6 +37,8 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val pinMessage by vm.pinMessage.collectAsStateWithLifecycle()
     val pinBusy by vm.pinBusy.collectAsStateWithLifecycle()
     val parentState by vm.parentState.collectAsStateWithLifecycle()
+    val bt by vm.bluetooth.collectAsStateWithLifecycle()
+    var showBtPicker by rememberSaveable { mutableStateOf(false) }
 
     val kidsScreen = screen is Screen.Home || screen is Screen.Player
 
@@ -40,7 +47,17 @@ fun KidsPlayerRoot(vm: MainViewModel) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { s ->
                     when (s) {
-                        Screen.Home -> HomeScreen(tiles, vm::onTileClick)
+                        Screen.Home -> HomeScreen(
+                            tiles, vm::onTileClick,
+                            topEnd = {
+                                if (bt.available && !bt.permissionMissing) {
+                                    BluetoothButton(bt, onClick = {
+                                        vm.refreshBluetooth()
+                                        showBtPicker = true
+                                    })
+                                }
+                            },
+                        )
                         is Screen.Player -> PlayerScreen(
                             state = player,
                             fallbackCover = tiles.firstOrNull { it.item.id == s.item.id }?.cover,
@@ -69,6 +86,16 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                         Screen.Parents -> parentState?.let { ParentScreen(it, vm) } ?: MusicSleeping()
                     }
                 }
+            }
+
+            // Bluetooth-Auswahl über der Übersicht (ohne PIN).
+            AnimatedVisibility(showBtPicker && screen == Screen.Home && !night, enter = fadeIn(), exit = fadeOut()) {
+                BluetoothPicker(
+                    state = bt,
+                    onConnect = vm::connectBluetooth,
+                    onPhoneSpeaker = vm::usePhoneSpeaker,
+                    onClose = { showBtPicker = false },
+                )
             }
 
             // Nachtsperre liegt über der Kinder-Oberfläche (nicht über PIN/Elternbereich).

@@ -152,6 +152,12 @@ normal und zeigt dort einen Hinweis.
 
 Bildschirm-Timeout bleibt aktiv (Akku!). Nach dem Einschalten zeigt die App immer die Übersicht.
 
+**Updates per USB:** USB-Debugging bleibt im Kiosk erlaubt. Ein neues APK lässt sich jederzeit mit
+`adb install -r app/build/outputs/apk/debug/app-debug.apk` einspielen – **solange es mit demselben
+Schlüssel signiert ist** (Debug-Builds: `%USERPROFILE%\.android\debug.keystore`, unbedingt sichern!).
+Ein anders signiertes APK lehnt Android ab; dann hilft nur Device Owner entfernen + neu einrichten.
+Auch der SHA-1 im Spotify-Dashboard hängt an diesem Schlüssel.
+
 ### 5. Notausgang: Kiosk verlassen / Device Owner entfernen
 
 **Elternbereich öffnen:** oben links in die Ecke tippen und **3 Sekunden gedrückt halten** →
@@ -249,6 +255,10 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   Eine neue Auswahl in der Übersicht schaltet die Dauerschleife wieder aus.
 - Schutz gegen wildes Tippen (Throttle), Zurück-Taste führt nie aus der App.
 - Probleme (Spotify nicht verbunden o. Ä.) zeigen nur einen grossen, schlafenden Mond.
+- **Bluetooth-Knopf** oben rechts in der Übersicht (ohne PIN): zeigt „Handy" und alle *gekoppelten*
+  Kopfhörer/Lautsprecher als grosse Knöpfe; Antippen verbindet (schaltet Bluetooth bei Bedarf ein),
+  „Handy" trennt wieder. Blau = verbunden. Neue Geräte koppeln die Eltern (Elternbereich →
+  „Bluetooth-Einstellungen öffnen", im Kiosk vorher „Kiosk beenden (Wartung)").
 
 **Eltern (versteckt, PIN-geschützt):**
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
@@ -280,5 +290,8 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   wird im App-Manifest ergänzt, da die Lib keine Manifest-Platzhalter mehr nutzt.
 - **Spotify-Oberfläche im Kiosk:** Spotify ist Lock-Task-Paket. Falls Spotify beim Verbinden seine
   Oberfläche zeigt, holt sich KidsPlayer nach 1,5 s den Vordergrund zurück – auf echtem Gerät testen.
+- **Bluetooth verbinden** nutzt die versteckte Methode `BluetoothA2dp.connect()` per Reflection
+  (Android bietet dafür keine öffentliche API). Auf Android 10 erlaubt; ob es auf Android 11+ noch
+  geht, ist ungeprüft. Das Verbinden selbst wurde auf dem P30 Pro noch nicht getestet (TODO).
 - Auf dem Gerät nicht getestet (kein Emulator in der Build-Umgebung): Kiosk-Richtlinien,
   Lautstärkebegrenzung bei verschiedenen Herstellern, Spotify-Verbindung.

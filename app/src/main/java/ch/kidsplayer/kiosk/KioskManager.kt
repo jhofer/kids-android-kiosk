@@ -67,6 +67,13 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
             // Abgesicherter Modus würde den Kiosk umgehen.
             dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
             setAsPersistentHome()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Bluetooth-Knopf der Kinder: Berechtigung ohne Rückfrage erteilen.
+                dpm.setPermissionGrantState(
+                    admin, pkg, android.Manifest.permission.BLUETOOTH_CONNECT,
+                    DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
+                )
+            }
         }.onFailure { Log.e(TAG, "Kiosk-Richtlinien konnten nicht gesetzt werden", it) }
         refreshStatus()
     }

@@ -11,4 +11,7 @@
     <string name="cd_music_sleeping">Musik schläft gerade</string>
     <string name="cd_night">Schlafenszeit</string>
     <string name="admin_description">Sperrt das Gerät im Kiosk-Modus, sodass nur KidsPlayer und Spotify laufen.</string>
+    <string name="cd_bluetooth">Kopfhörer oder Lautsprecher wählen</string>
+    <string name="cd_close">Schliessen</string>
+    <string name="bt_phone">Handy</string>
 </resources>

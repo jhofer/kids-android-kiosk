@@ -12,6 +12,7 @@ import ch.kidsplayer.data.PinAttemptLimiter
 import ch.kidsplayer.data.PinHasher
 import ch.kidsplayer.data.Settings
 import ch.kidsplayer.player.PlayerUiState
+import ch.kidsplayer.player.BtState
 import ch.kidsplayer.player.SpotifyAuth
 import ch.kidsplayer.ui.home.Tile
 import ch.kidsplayer.ui.parents.ParentActions
@@ -46,6 +47,7 @@ sealed interface UiEvent {
     data object StopKiosk : UiEvent
     data object StartKiosk : UiEvent
     data object RemoveDeviceOwner : UiEvent
+    data object OpenBluetoothSettings : UiEvent
 }
 
 class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
@@ -117,6 +119,15 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     fun next() = c.musicPlayer.next()
     fun previous() = c.musicPlayer.previous()
     fun toggleRepeat() = c.musicPlayer.setRepeatOne(!player.value.repeatOne)
+
+    // --- Bluetooth (Kinder, ohne PIN) ---------------------------------------------------------
+    val bluetooth: StateFlow<BtState> = c.bluetooth.state
+    fun refreshBluetooth() = c.bluetooth.refresh()
+    fun connectBluetooth(address: String) = c.bluetooth.connect(address)
+    fun usePhoneSpeaker() = c.bluetooth.disconnectAll()
+    override fun openBluetoothSettings() {
+        _events.trySend(UiEvent.OpenBluetoothSettings)
+    }
 
     fun goHome() {
         // Aus PIN-Einrichtung beim ersten Start kommt man nicht ohne PIN heraus.
@@ -254,6 +265,10 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
                 c.configRepository.refreshPlaylists()
             }
         }
+    }
+
+    fun showParentMessage(message: String) {
+        _parentMessage.value = message
     }
 
     fun onSpotifyAuthUnavailable(reason: String) {

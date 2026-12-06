@@ -5,11 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,7 +54,22 @@ fun columnsFor(widthDp: Int, heightDp: Int): Int = when {
 }
 
 @Composable
-fun HomeScreen(tiles: List<Tile>, onTileClick: (ContentItem) -> Unit) {
+fun HomeScreen(
+    tiles: List<Tile>,
+    onTileClick: (ContentItem) -> Unit,
+    topEnd: @Composable () -> Unit = {},
+) {
+    Column(Modifier.fillMaxSize()) {
+        // Kopfzeile: rechts der Bluetooth-Knopf (links liegt die versteckte Eltern-Ecke).
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), horizontalArrangement = Arrangement.End) {
+            topEnd()
+        }
+        Box(Modifier.weight(1f)) { TileGrid(tiles, onTileClick) }
+    }
+}
+
+@Composable
+private fun TileGrid(tiles: List<Tile>, onTileClick: (ContentItem) -> Unit) {
     val throttle = rememberClickThrottle(1_000)
     if (tiles.isEmpty()) {
         MusicSleeping()
