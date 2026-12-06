@@ -101,6 +101,15 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
         refreshStatus()
     }
 
+    /**
+     * Lock-Task nur kurz verlassen (z. B. für die Bluetooth-Einstellungen), ohne Wartungsmodus:
+     * beim nächsten onResume von KidsPlayer ist der Kiosk automatisch wieder aktiv.
+     */
+    fun pauseBriefly(activity: Activity) {
+        runCatching { activity.stopLockTask() }.onFailure { Log.w(TAG, "stopLockTask fehlgeschlagen", it) }
+        refreshStatus()
+    }
+
     fun resume(activity: Activity) {
         maintenance = false
         enterIfPossible(activity)

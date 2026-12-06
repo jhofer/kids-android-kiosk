@@ -90,11 +90,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openBluetoothSettings() {
-        if (container.kiosk.isLockTaskActive) {
-            vm.showParentMessage("Zum Koppeln zuerst „Kiosk beenden (Wartung)“ – die Einstellungen sind im Kiosk gesperrt.")
-            return
+        val open = {
+            runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                .onFailure { vm.showParentMessage("Bluetooth-Einstellungen konnten nicht geöffnet werden.") }
         }
-        runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        if (container.kiosk.isLockTaskActive) {
+            // Im Kiosk sind fremde Apps gesperrt: kurz verlassen. Zurück in KidsPlayer → onResume
+            // startet den Kiosk wieder (kein Wartungsmodus nötig).
+            container.kiosk.pauseBriefly(this)
+            handler.postDelayed({ open() }, 300)
+        } else {
+            open()
+        }
     }
 
     override fun onResume() {

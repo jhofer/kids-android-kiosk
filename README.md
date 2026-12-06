@@ -263,7 +263,7 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - **Bluetooth-Knopf** oben rechts in der Übersicht (ohne PIN): zeigt „Handy" und alle *gekoppelten*
   Kopfhörer/Lautsprecher als grosse Knöpfe; Antippen verbindet (schaltet Bluetooth bei Bedarf ein),
   „Handy" trennt wieder. Blau = verbunden. Neue Geräte koppeln die Eltern (Elternbereich →
-  „Bluetooth-Einstellungen öffnen", im Kiosk vorher „Kiosk beenden (Wartung)").
+  „Bluetooth-Einstellungen öffnen" – pausiert den Kiosk kurz, mit Zurück ist er wieder aktiv).
 
 **Eltern (versteckt, PIN-geschützt):**
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen

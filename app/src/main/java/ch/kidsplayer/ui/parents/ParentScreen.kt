@@ -195,7 +195,8 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
             Section("Bluetooth") {
                 Text(
                     "Die Kinder können gekoppelte Kopfhörer und Lautsprecher selbst wählen (Knopf oben rechts " +
-                        "in der Übersicht). Neue Geräte hier koppeln – im Kiosk vorher „Kiosk beenden (Wartung)“.",
+                        "in der Übersicht). Neue Geräte hier koppeln; danach mit Zurück in KidsPlayer – der Kiosk " +
+                        "startet dann wieder von selbst.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = actions::openBluetoothSettings) { Text("Bluetooth-Einstellungen öffnen") }
