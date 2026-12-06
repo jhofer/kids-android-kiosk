@@ -1,5 +1,6 @@
 package ch.kidsplayer.ui
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -7,49 +8,254 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ch.kidsplayer.AppContainer
 import ch.kidsplayer.config.ContentItem
+import ch.kidsplayer.data.PinAttemptLimiter
+import ch.kidsplayer.data.PinHasher
+import ch.kidsplayer.data.Settings
+import ch.kidsplayer.kiosk.KioskStatus
 import ch.kidsplayer.player.PlayerUiState
+import ch.kidsplayer.player.SpotifyAuth
 import ch.kidsplayer.ui.home.Tile
+import ch.kidsplayer.ui.parents.ParentActions
+import ch.kidsplayer.ui.parents.ParentUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
     data class Player(val item: ContentItem) : Screen
+    /** PIN festlegen (erster Start) oder ändern. [firstEntry] = bereits einmal eingegebene PIN. */
+    data class PinSetup(val firstEntry: String? = null, val canCancel: Boolean = false) : Screen
+    data object PinEntry : Screen
+    data object Parents : Screen
 }
 
-class MainViewModel(private val c: AppContainer) : ViewModel() {
+/** Einmalige Aktionen, die die Activity ausführen muss. */
+sealed interface UiEvent {
+    data object StartSpotifyAuth : UiEvent
+}
+
+class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
+
+    private val _pinMessage = MutableStateFlow<String?>(null)
+    val pinMessage: StateFlow<String?> = _pinMessage.asStateFlow()
+    private val _pinBusy = MutableStateFlow(false)
+    val pinBusy: StateFlow<Boolean> = _pinBusy.asStateFlow()
+    private val pinLimiter = PinAttemptLimiter(clock = { SystemClock.elapsedRealtime() })
+
+    private val _parentMessage = MutableStateFlow<String?>(null)
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
+
+    /** null, solange DataStore noch lädt. */
+    val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val tiles: StateFlow<List<Tile>> = combine(c.configRepository.state, c.coverCache.version) { cfg, _ ->
         cfg.items.map { Tile(it, c.coverCache.modelFor(it.coverUrl)) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val player: StateFlow<PlayerUiState> = c.musicPlayer.state
+    val nightActive: StateFlow<Boolean> = c.parentalControls.nightActive
+
+    // TODO(Phase e): echter Kiosk-Status
+    private val kioskStatus = MutableStateFlow(KioskStatus())
+
+    val parentState: StateFlow<ParentUiState?> = combine(
+        settings, c.configRepository.state, player,
+        combine(kioskStatus, c.parentalControls.sleepRemainingMin, ::Pair),
+        _parentMessage,
+    ) { s, cfg, p, (kiosk, sleep), msg ->
+        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         viewModelScope.launch {
             c.configRepository.loadLocal()
-            c.configRepository.refresh(c.settings.current().configUrl)
+            val s = settings.filterNotNull().first()
+            // Erster Start: Eltern legen zuerst eine PIN fest.
+            if (!s.hasPin) _screen.value = Screen.PinSetup()
+            c.configRepository.refresh(s.configUrl)
+        }
+        viewModelScope.launch {
+            // Bei Beginn der Nachtsperre zurück zur Übersicht (Schlafbildschirm liegt darüber).
+            nightActive.collect { night -> if (night && _screen.value is Screen.Player) _screen.value = Screen.Home }
         }
     }
 
-    val player: StateFlow<PlayerUiState> = c.musicPlayer.state
+    // --- Kinder ------------------------------------------------------------------------------
 
     fun onTileClick(item: ContentItem) {
+        if (!c.parentalControls.playbackAllowed()) return
+        c.parentalControls.onPlaybackRequested()
         c.musicPlayer.play(item.spotifyUri)
         _screen.value = Screen.Player(item)
     }
 
-    fun togglePause() = c.musicPlayer.togglePause()
+    fun togglePause() {
+        if (player.value.isPaused) {
+            if (!c.parentalControls.playbackAllowed()) return
+            c.parentalControls.onPlaybackRequested()
+        }
+        c.musicPlayer.togglePause()
+    }
+
     fun next() = c.musicPlayer.next()
     fun previous() = c.musicPlayer.previous()
-    fun goHome() = _screen.update { Screen.Home }
+
+    fun goHome() {
+        // Aus PIN-Einrichtung beim ersten Start kommt man nicht ohne PIN heraus.
+        val s = _screen.value
+        if (s is Screen.PinSetup && !s.canCancel) return
+        _screen.value = Screen.Home
+    }
+
+    /** Bildschirm aus → nach dem Entsperren immer die Übersicht zeigen, Elternbereich schliessen. */
+    fun onScreenOff() {
+        val s = _screen.value
+        if (s is Screen.PinSetup && !s.canCancel) return
+        _screen.value = Screen.Home
+        _pinMessage.value = null
+    }
+
+    // --- PIN -----------------------------------------------------------------------------------
+
+    fun requestParents() {
+        _pinMessage.value = null
+        _screen.value = Screen.PinEntry
+    }
+
+    fun submitPin(pin: String) {
+        if (pinLimiter.isLocked()) {
+            _pinMessage.value = "Zu viele Versuche. Bitte ${(pinLimiter.remainingLockMs() + 999) / 1000} s warten."
+            return
+        }
+        viewModelScope.launch {
+            _pinBusy.value = true
+            val stored = settings.value?.pinHash
+            val ok = withContext(Dispatchers.Default) { PinHasher.verify(pin, stored) }
+            _pinBusy.value = false
+            if (ok) {
+                pinLimiter.onSuccess()
+                _pinMessage.value = null
+                _parentMessage.value = null
+                _screen.value = Screen.Parents
+            } else {
+                pinLimiter.onFailure()
+                _pinMessage.value = "Falsche PIN"
+            }
+        }
+    }
+
+    fun submitNewPin(pin: String) {
+        val s = _screen.value as? Screen.PinSetup ?: return
+        if (s.firstEntry == null) {
+            _pinMessage.value = null
+            _screen.value = s.copy(firstEntry = pin)
+            return
+        }
+        if (s.firstEntry != pin) {
+            _pinMessage.value = "PINs stimmen nicht überein – bitte neu festlegen"
+            _screen.value = s.copy(firstEntry = null)
+            return
+        }
+        viewModelScope.launch {
+            _pinBusy.value = true
+            val hash = withContext(Dispatchers.Default) { PinHasher.hash(pin) }
+            c.settings.setPinHash(hash)
+            _pinBusy.value = false
+            _pinMessage.value = null
+            _parentMessage.value = if (s.canCancel) "PIN geändert" else
+                "PIN gespeichert. Jetzt bitte Spotify autorisieren und die Config-URL setzen."
+            _screen.value = Screen.Parents
+        }
+    }
+
+    fun cancelPin() {
+        _pinMessage.value = null
+        _screen.value = if ((_screen.value as? Screen.PinSetup)?.canCancel == true) Screen.Parents else Screen.Home
+    }
+
+    // --- Elternbereich -------------------------------------------------------------------------
+
+    override fun closeParents() {
+        _screen.value = Screen.Home
+    }
+
+    override fun saveConfigUrl(url: String) {
+        viewModelScope.launch {
+            c.settings.setConfigUrl(url)
+            reload(url.trim())
+        }
+    }
+
+    override fun reloadContent() {
+        viewModelScope.launch { reload(settings.value?.configUrl) }
+    }
+
+    private suspend fun reload(url: String?) {
+        if (url.isNullOrBlank()) {
+            _parentMessage.value = "Keine Config-URL gesetzt – es wird die lokale Kopie verwendet."
+            c.configRepository.loadLocal()
+            return
+        }
+        _parentMessage.value = "Lade Inhalte …"
+        val ok = c.configRepository.refresh(url)
+        _parentMessage.value = if (ok) "Inhalte aktualisiert" else "Laden fehlgeschlagen – bisherige Inhalte bleiben aktiv."
+    }
+
+    override fun setMaxVolume(percent: Int) {
+        viewModelScope.launch { c.settings.setMaxVolume(percent) }
+    }
+
+    override fun setSleepTimer(minutes: Int) {
+        viewModelScope.launch { c.settings.setSleepTimer(minutes) }
+    }
+
+    override fun setNightLock(enabled: Boolean, start: Int, end: Int) {
+        viewModelScope.launch { c.settings.setNightLock(enabled, start, end) }
+    }
+
+    override fun reauthorizeSpotify() {
+        _events.trySend(UiEvent.StartSpotifyAuth)
+    }
+
+    fun onSpotifyAuthResult(outcome: SpotifyAuth.Outcome) {
+        _parentMessage.value = when (outcome) {
+            SpotifyAuth.Outcome.Success -> "Spotify autorisiert – verbinde neu …"
+            SpotifyAuth.Outcome.Cancelled -> "Autorisierung abgebrochen"
+            is SpotifyAuth.Outcome.Failed -> "Autorisierung fehlgeschlagen: ${outcome.reason}"
+        }
+        if (outcome == SpotifyAuth.Outcome.Success) c.musicPlayer.reconnectNow()
+    }
+
+    fun onSpotifyAuthUnavailable(reason: String) {
+        _parentMessage.value = reason
+    }
+
+    override fun reconnectSpotify() = c.musicPlayer.reconnectNow()
+
+    override fun changePin() {
+        _pinMessage.value = null
+        _screen.value = Screen.PinSetup(canCancel = true)
+    }
+
+    override fun stopKiosk() = Unit // TODO(Phase e)
+    override fun startKiosk() = Unit // TODO(Phase e)
+    override fun removeDeviceOwner() = Unit // TODO(Phase e)
 
     companion object {
         fun factory(c: AppContainer): ViewModelProvider.Factory = viewModelFactory {

@@ -1,0 +1,236 @@
+package ch.kidsplayer.ui.parents
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import ch.kidsplayer.config.ConfigSource
+import ch.kidsplayer.config.ConfigState
+import ch.kidsplayer.data.Settings
+import ch.kidsplayer.kiosk.KioskStatus
+import ch.kidsplayer.kiosk.NightWindow
+import ch.kidsplayer.player.ConnectionStatus
+import ch.kidsplayer.player.PlayerUiState
+
+data class ParentUiState(
+    val settings: Settings,
+    val config: ConfigState,
+    val player: PlayerUiState,
+    val kiosk: KioskStatus,
+    val sleepRemainingMin: Int?,
+    val message: String?,
+)
+
+interface ParentActions {
+    fun closeParents()
+    fun saveConfigUrl(url: String)
+    fun reloadContent()
+    fun setMaxVolume(percent: Int)
+    fun setSleepTimer(minutes: Int)
+    fun setNightLock(enabled: Boolean, start: Int, end: Int)
+    fun reauthorizeSpotify()
+    fun reconnectSpotify()
+    fun changePin()
+    fun stopKiosk()
+    fun startKiosk()
+    fun removeDeviceOwner()
+}
+
+private val SLEEP_OPTIONS = listOf(0, 15, 30, 45, 60, 90)
+
+@Composable
+fun ParentScreen(state: ParentUiState, actions: ParentActions) {
+    val s = state.settings
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Elternbereich", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Button(onClick = actions::closeParents) { Text("Fertig") }
+            }
+            state.message?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
+
+            Section("Spotify") {
+                val p = state.player
+                val status = when (p.connection) {
+                    ConnectionStatus.CONNECTED -> "Verbunden"
+                    ConnectionStatus.CONNECTING -> "Verbinde …"
+                    ConnectionStatus.RECONNECTING -> "Verbindung verloren – neuer Versuch läuft"
+                    ConnectionStatus.UNAVAILABLE -> "Nicht verfügbar"
+                }
+                Text("Status: $status")
+                p.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                p.trackTitle?.let { Text("Läuft: $it${p.artist?.let { a -> " – $a" } ?: ""}", style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = actions::reauthorizeSpotify) { Text("Spotify neu autorisieren") }
+                    OutlinedButton(onClick = actions::reconnectSpotify) { Text("Neu verbinden") }
+                }
+            }
+
+            Section("Inhalte") {
+                var url by rememberSaveable(s.configUrl) { mutableStateOf(s.configUrl) }
+                OutlinedTextField(
+                    value = url, onValueChange = { url = it },
+                    label = { Text("Config-URL (JSON)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val src = when (state.config.source) {
+                    ConfigSource.REMOTE -> "aus dem Internet"
+                    ConfigSource.CACHE -> "aus dem lokalen Cache (offline)"
+                    ConfigSource.BUNDLED -> "mitgelieferte Beispiel-Config"
+                    ConfigSource.NONE -> "–"
+                }
+                Text("${state.config.items.size} Kacheln, $src" + if (state.config.loading) " – lade …" else "")
+                state.config.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { actions.saveConfigUrl(url) }, enabled = url.trim() != s.configUrl) { Text("URL speichern") }
+                    OutlinedButton(onClick = actions::reloadContent) { Text("Inhalte neu laden") }
+                }
+            }
+
+            Section("Maximale Lautstärke: ${s.maxVolumePercent} %") {
+                var v by remember(s.maxVolumePercent) { mutableFloatStateOf(s.maxVolumePercent.toFloat()) }
+                Slider(
+                    value = v, onValueChange = { v = it },
+                    onValueChangeFinished = { actions.setMaxVolume(v.toInt()) },
+                    valueRange = 0f..100f, steps = 19,
+                )
+            }
+
+            Section("Schlaf-Timer") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SLEEP_OPTIONS.forEach { m ->
+                        FilterChip(
+                            selected = s.sleepTimerMinutes == m,
+                            onClick = { actions.setSleepTimer(m) },
+                            label = { Text(if (m == 0) "Aus" else "$m") },
+                        )
+                    }
+                }
+                Text(
+                    if (s.sleepTimerMinutes == 0) "Kein Timer" else "Wiedergabe stoppt ${s.sleepTimerMinutes} Minuten nach dem Start." +
+                        (state.sleepRemainingMin?.let { " Noch ca. $it min." } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            Section("Nachtsperre") { NightLockEditor(s, actions) }
+
+            Section("Kiosk-Modus") {
+                val k = state.kiosk
+                if (!k.isDeviceOwner) {
+                    Text(
+                        "Die App ist kein Device Owner – der Kiosk-Modus ist nicht aktiv, Kinder können die App verlassen. " +
+                            "Einrichtung: siehe README (adb shell dpm set-device-owner …).",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    Text(if (k.lockTaskActive) "Aktiv – Gerät ist gesperrt." else "Pausiert (Wartung).")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (k.lockTaskActive) {
+                            Button(onClick = actions::stopKiosk) { Text("Kiosk beenden (Wartung)") }
+                        } else {
+                            Button(onClick = actions::startKiosk) { Text("Kiosk wieder starten") }
+                        }
+                    }
+                    var confirm by remember { mutableStateOf(false) }
+                    TextButton(onClick = { confirm = true }) {
+                        Text("Device Owner entfernen …", color = MaterialTheme.colorScheme.error)
+                    }
+                    if (confirm) {
+                        AlertDialog(
+                            onDismissRequest = { confirm = false },
+                            title = { Text("Device Owner entfernen?") },
+                            text = { Text("Der Kiosk-Schutz wird vollständig entfernt. Zum Wiederherstellen ist erneut adb nötig.") },
+                            confirmButton = { TextButton(onClick = { confirm = false; actions.removeDeviceOwner() }) { Text("Entfernen") } },
+                            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Abbrechen") } },
+                        )
+                    }
+                }
+                if (k.isDefaultLauncher.not()) {
+                    Text(
+                        "Hinweis: KidsPlayer ist nicht als Standard-Startbildschirm (Home-App) gesetzt.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
+            Section("Sicherheit") {
+                OutlinedButton(onClick = actions::changePin) { Text("PIN ändern") }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun NightLockEditor(s: Settings, actions: ParentActions) {
+    var start by rememberSaveable(s.nightStartMinutes) { mutableStateOf(NightWindow.format(s.nightStartMinutes)) }
+    var end by rememberSaveable(s.nightEndMinutes) { mutableStateOf(NightWindow.format(s.nightEndMinutes)) }
+    val startMin = NightWindow.parse(start)
+    val endMin = NightWindow.parse(end)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Schlafbildschirm im Zeitfenster", modifier = Modifier.weight(1f))
+        Switch(
+            checked = s.nightLockEnabled,
+            onCheckedChange = { on -> if (startMin != null && endMin != null) actions.setNightLock(on, startMin, endMin) },
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(start, { start = it }, label = { Text("von (HH:MM)") }, isError = startMin == null,
+            singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedTextField(end, { end = it }, label = { Text("bis (HH:MM)") }, isError = endMin == null,
+            singleLine = true, modifier = Modifier.weight(1f))
+        OutlinedButton(
+            enabled = startMin != null && endMin != null && (startMin != s.nightStartMinutes || endMin != s.nightEndMinutes),
+            onClick = { actions.setNightLock(s.nightLockEnabled, startMin!!, endMin!!) },
+        ) { Text("Übernehmen") }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            HorizontalDivider()
+            content()
+        }
+    }
+}

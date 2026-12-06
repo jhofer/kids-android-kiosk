@@ -4,7 +4,9 @@ import android.app.Application
 import ch.kidsplayer.config.ConfigRepository
 import ch.kidsplayer.data.CoverCache
 import ch.kidsplayer.data.SettingsStore
+import ch.kidsplayer.player.ParentalControls
 import ch.kidsplayer.player.SpotifyConnector
+import ch.kidsplayer.player.VolumeEnforcer
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -30,6 +32,12 @@ class AppContainer(val app: Application) {
         redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
         scope = appScope,
     )
+    val parentalControls = ParentalControls(
+        scope = appScope,
+        settings = settings.settings,
+        player = musicPlayer,
+        volume = VolumeEnforcer(app),
+    )
 }
 
 class KidsPlayerApp : Application() {
@@ -39,6 +47,7 @@ class KidsPlayerApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.parentalControls.start()
         // Verbindung zu Spotify halten, solange der Prozess lebt; beim Zurückkehren in den
         // Vordergrund sicherstellen, dass sie steht (connect() ist idempotent).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

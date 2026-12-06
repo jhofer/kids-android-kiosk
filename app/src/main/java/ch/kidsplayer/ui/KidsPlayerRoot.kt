@@ -1,6 +1,7 @@
 package ch.kidsplayer.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -13,7 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.kidsplayer.ui.common.HiddenParentCorner
+import ch.kidsplayer.ui.common.MusicSleeping
 import ch.kidsplayer.ui.home.HomeScreen
+import ch.kidsplayer.ui.night.NightScreen
+import ch.kidsplayer.ui.parents.ParentScreen
+import ch.kidsplayer.ui.parents.PinPad
 import ch.kidsplayer.ui.player.PlayerScreen
 
 @Composable
@@ -21,23 +27,55 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val screen by vm.screen.collectAsStateWithLifecycle()
     val tiles by vm.tiles.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
+    val night by vm.nightActive.collectAsStateWithLifecycle()
+    val pinMessage by vm.pinMessage.collectAsStateWithLifecycle()
+    val pinBusy by vm.pinBusy.collectAsStateWithLifecycle()
+    val parentState by vm.parentState.collectAsStateWithLifecycle()
+
+    val kidsScreen = screen is Screen.Home || screen is Screen.Player
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { s ->
-                when (s) {
-                    Screen.Home -> HomeScreen(tiles, vm::onTileClick)
-                    is Screen.Player -> PlayerScreen(
-                        state = player,
-                        fallbackCover = tiles.firstOrNull { it.item.id == s.item.id }?.cover,
-                        accentHex = s.item.color,
-                        onTogglePause = vm::togglePause,
-                        onNext = vm::next,
-                        onPrevious = vm::previous,
-                        onHome = vm::goHome,
-                    )
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { s ->
+                    when (s) {
+                        Screen.Home -> HomeScreen(tiles, vm::onTileClick)
+                        is Screen.Player -> PlayerScreen(
+                            state = player,
+                            fallbackCover = tiles.firstOrNull { it.item.id == s.item.id }?.cover,
+                            accentHex = s.item.color,
+                            onTogglePause = vm::togglePause,
+                            onNext = vm::next,
+                            onPrevious = vm::previous,
+                            onHome = vm::goHome,
+                        )
+                        Screen.PinEntry -> PinPad(
+                            title = "Eltern-PIN",
+                            message = pinMessage,
+                            busy = pinBusy,
+                            onSubmit = vm::submitPin,
+                            onCancel = vm::goHome,
+                        )
+                        is Screen.PinSetup -> PinPad(
+                            title = if (s.firstEntry == null) "Neue Eltern-PIN festlegen" else "PIN wiederholen",
+                            message = pinMessage,
+                            busy = pinBusy,
+                            onSubmit = vm::submitNewPin,
+                            onCancel = if (s.canCancel) vm::cancelPin else null,
+                            resetKey = s.firstEntry,
+                        )
+                        Screen.Parents -> parentState?.let { ParentScreen(it, vm) } ?: MusicSleeping()
+                    }
                 }
             }
+
+            // Nachtsperre liegt über der Kinder-Oberfläche (nicht über PIN/Elternbereich).
+            AnimatedVisibility(night && kidsScreen, enter = fadeIn(), exit = fadeOut()) {
+                NightScreen()
+            }
+
+            // Versteckter Zugang: 3 s auf die obere linke Ecke drücken – auch auf dem Schlafbildschirm.
+            if (kidsScreen) HiddenParentCorner(onUnlockRequest = vm::requestParents)
         }
     }
 }
