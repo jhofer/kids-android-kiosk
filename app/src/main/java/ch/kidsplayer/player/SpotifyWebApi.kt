@@ -31,7 +31,7 @@ class NotAuthorizedException : IOException("Spotify nicht autorisiert")
  */
 class SpotifyWebApi(
     private val tokens: SpotifyTokenStore,
-    private val clientId: String,
+    private val clientId: () -> String,
 ) : PlaylistAlbumSource {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -87,7 +87,7 @@ class SpotifyWebApi(
     private suspend fun refreshWith(refreshToken: String): String {
         val body = "grant_type=refresh_token" +
             "&refresh_token=" + URLEncoder.encode(refreshToken, "UTF-8") +
-            "&client_id=" + URLEncoder.encode(clientId, "UTF-8")
+            "&client_id=" + URLEncoder.encode(clientId(), "UTF-8")
         val conn = URL(TOKEN_URL).openConnection() as HttpURLConnection
         val (code, text) = try {
             conn.requestMethod = "POST"

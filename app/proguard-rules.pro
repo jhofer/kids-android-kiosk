@@ -6,3 +6,5 @@
 -keepattributes *Annotation*, InnerClasses
 -keep,includedescriptorclasses class ch.kidsplayer.**$$serializer { *; }
 -keepclassmembers class ch.kidsplayer.** { *** Companion; }
+# Spotify App Remote: optionaler Jackson-Mapper wird nicht genutzt (Gson ist dabei)
+-dontwarn com.fasterxml.jackson.**

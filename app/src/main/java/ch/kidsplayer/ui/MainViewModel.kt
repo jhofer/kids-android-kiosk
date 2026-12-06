@@ -110,9 +110,9 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     val parentState: StateFlow<ParentUiState?> = combine(
         settings, c.configRepository.state, player,
         combine(kioskStatus, c.parentalControls.sleepRemainingMin, c.parentalControls.usedTodayMin, ::Triple),
-        _parentMessage,
-    ) { s, cfg, p, (kiosk, sleep, used), msg ->
-        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg, usedTodayMin = used) }
+        combine(_parentMessage, c.spotifyClientId.value, ::Pair),
+    ) { s, cfg, p, (kiosk, sleep, used), (msg, clientId) ->
+        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg, usedTodayMin = used, spotifyClientId = clientId) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -320,6 +320,16 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     override fun setNightLock(enabled: Boolean, start: Int, end: Int) {
         viewModelScope.launch { c.settings.setNightLock(enabled, start, end) }
+    }
+
+    override fun saveSpotifyClientId(clientId: String) {
+        c.spotifyClientId.set(clientId)
+        _parentMessage.value = if (c.spotifyClientId.get().isBlank()) {
+            "Client-ID entfernt"
+        } else {
+            "Client-ID gespeichert – jetzt „Spotify neu autorisieren“"
+        }
+        c.musicPlayer.reconnectNow()
     }
 
     override fun reauthorizeSpotify() {

@@ -4,6 +4,7 @@ import android.app.Application
 import ch.kidsplayer.config.ConfigRepository
 import ch.kidsplayer.data.CoverCache
 import ch.kidsplayer.data.SettingsStore
+import ch.kidsplayer.data.SpotifyClientIdStore
 import ch.kidsplayer.data.SpotifyTokenStore
 import ch.kidsplayer.kiosk.KioskManager
 import ch.kidsplayer.player.ParentalControls
@@ -33,7 +34,8 @@ class AppContainer(val app: Application) {
     val settings = SettingsStore(app, BuildConfig.DEFAULT_CONFIG_URL)
     val coverCache = CoverCache(File(app.filesDir, "covers"))
     val spotifyTokens = SpotifyTokenStore(app)
-    val spotifyWebApi = SpotifyWebApi(spotifyTokens, BuildConfig.SPOTIFY_CLIENT_ID)
+    val spotifyClientId = SpotifyClientIdStore(app, BuildConfig.SPOTIFY_CLIENT_ID)
+    val spotifyWebApi = SpotifyWebApi(spotifyTokens, spotifyClientId::get)
     val configRepository = ConfigRepository(
         cacheFile = File(app.filesDir, "config-cache.json"),
         readBundled = { app.assets.open("default-config.json").bufferedReader().use { it.readText() } },
@@ -53,7 +55,7 @@ class AppContainer(val app: Application) {
     )
     val musicPlayer = SpotifyConnector(
         context = app,
-        clientId = BuildConfig.SPOTIFY_CLIENT_ID,
+        clientId = spotifyClientId::get,
         redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
         scope = appScope,
         // Album zu Ende → nächste Kachel (statt Spotify-Autoplay mit fremden Liedern).

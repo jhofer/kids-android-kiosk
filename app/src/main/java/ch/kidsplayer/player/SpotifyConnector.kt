@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
  */
 class SpotifyConnector(
     context: Context,
-    private val clientId: String,
+    private val clientId: () -> String,
     private val redirectUri: String,
     private val scope: CoroutineScope,
     /** Album/Playlist, das nach dem Ende von [String] folgt (nächste Kachel). */
@@ -81,8 +81,9 @@ class SpotifyConnector(
     }
 
     private fun doConnect() {
+        val clientId = clientId()
         if (clientId.isBlank()) {
-            markUnavailable("SPOTIFY_CLIENT_ID fehlt in local.properties")
+            markUnavailable("Spotify Client-ID fehlt – im Elternbereich unter „Spotify“ eintragen")
             return
         }
         if (!SpotifyAppRemote.isSpotifyInstalled(appContext)) {

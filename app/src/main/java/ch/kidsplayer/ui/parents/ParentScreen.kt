@@ -55,6 +55,8 @@ data class ParentUiState(
     val message: String?,
     /** Heute schon gehörte Minuten (für das Tageslimit). */
     val usedTodayMin: Int = 0,
+    /** Client-ID der Spotify-App (Developer Dashboard). */
+    val spotifyClientId: String = "",
 )
 
 interface ParentActions {
@@ -69,6 +71,7 @@ interface ParentActions {
     fun grantExtraTime(minutes: Int)
     fun resetDailyUsage()
     fun setNightLock(enabled: Boolean, start: Int, end: Int)
+    fun saveSpotifyClientId(clientId: String)
     fun reauthorizeSpotify()
     fun reconnectSpotify()
     fun changePin()
@@ -112,8 +115,19 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                var clientId by rememberSaveable(state.spotifyClientId) { mutableStateOf(state.spotifyClientId) }
+                OutlinedTextField(
+                    value = clientId, onValueChange = { clientId = it },
+                    label = { Text("Client-ID (developer.spotify.com)") }, singleLine = true,
+                    isError = clientId.isBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 // FlowRow: bei grosser Systemschrift umbrechen statt Buchstaben zu stapeln.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { actions.saveSpotifyClientId(clientId) },
+                        enabled = clientId.trim() != state.spotifyClientId,
+                    ) { Text("Client-ID speichern") }
                     Button(onClick = actions::reauthorizeSpotify) { Text("Spotify neu autorisieren") }
                     OutlinedButton(onClick = actions::reconnectSpotify) { Text("Neu verbinden") }
                 }

@@ -13,8 +13,9 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Reihenfolge: -PKEY=… (z. B. für das öffentliche Release ohne Client-ID), local.properties, Umgebung.
 fun localProp(key: String, default: String = ""): String =
-    (localProps.getProperty(key) ?: System.getenv(key) ?: default).trim()
+    (findProperty(key) as String? ?: localProps.getProperty(key) ?: System.getenv(key) ?: default).trim()
 
 val spotifyClientId = localProp("SPOTIFY_CLIENT_ID")
 val spotifyRedirectUri = localProp("SPOTIFY_REDIRECT_URI", "kidsplayer://callback")
@@ -58,8 +59,23 @@ android {
         manifestPlaceholders["redirectHost"] = redirect.host ?: "callback"
     }
 
+    // Release-Signatur: eigener Keystore aus local.properties/Umgebung, sonst der Debug-Keystore.
+    // Wichtig: Updates im Kiosk gehen nur mit demselben Schlüssel (siehe README, "Updates").
+    val releaseStore = localProp("RELEASE_STORE_FILE")
+    signingConfigs {
+        if (releaseStore.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = localProp("RELEASE_STORE_PASSWORD")
+                keyAlias = localProp("RELEASE_KEY_ALIAS")
+                keyPassword = localProp("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

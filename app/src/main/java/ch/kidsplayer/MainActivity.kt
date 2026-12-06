@@ -136,14 +136,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startSpotifyAuth() {
-        if (BuildConfig.SPOTIFY_CLIENT_ID.isBlank()) {
-            vm.onSpotifyAuthUnavailable("SPOTIFY_CLIENT_ID fehlt in local.properties – App neu bauen.")
+        val clientId = container.spotifyClientId.get()
+        if (clientId.isBlank()) {
+            vm.onSpotifyAuthUnavailable("Spotify Client-ID fehlt – zuerst oben eintragen und speichern.")
             return
         }
         try {
             authInProgress = true
             spotifyAuthLauncher.launch(
-                SpotifyAuth.createIntent(this, BuildConfig.SPOTIFY_CLIENT_ID, BuildConfig.SPOTIFY_REDIRECT_URI),
+                SpotifyAuth.createIntent(this, clientId, BuildConfig.SPOTIFY_REDIRECT_URI),
             )
         } catch (e: ActivityNotFoundException) {
             authInProgress = false

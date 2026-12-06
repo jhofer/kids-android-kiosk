@@ -12,6 +12,75 @@ ausschliesslich KidsPlayer (und Spotify im Hintergrund).
 | SDK | minSdk 26, targetSdk 37, compileSdk 37.2 |
 | Architektur | MVVM, ein App-Modul, manuelle DI (`AppContainer` in `KidsPlayerApp.kt`) |
 | Bibliotheken | Coil 3, kotlinx.serialization, DataStore, Spotify Auth (Maven), Spotify App Remote (lokales AAR) |
+| Lizenz | [MIT](LICENSE) – Open Source, Beiträge willkommen |
+
+> KidsPlayer ist ein privates Hobbyprojekt und nicht mit Spotify verbunden.
+
+## Schnellstart
+
+Wer nicht selbst bauen will:
+
+1. [Voraussetzungen](#voraussetzungen) prüfen.
+2. [Spotify-App im Developer Dashboard anlegen](#1-spotify-developer-dashboard) – mit dem
+   SHA1-Fingerprint des Release-APKs (siehe unten).
+3. [Handy vorbereiten](#2-gerät-vorbereiten) (Factory Reset, ohne Google-Konto, Spotify installieren).
+4. Install-Skript ausführen – lädt das neueste APK von den
+   [GitHub-Releases](https://github.com/jhofer/kids-android-kiosk/releases/latest):
+
+   ```bash
+   ./scripts/install-kiosk.sh                                   # macOS / Linux / Git Bash
+   ```
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install-kiosk.ps1   # Windows
+   ```
+
+5. Auf dem Handy: PIN festlegen → Elternbereich → **Client-ID** eintragen → **Spotify neu
+   autorisieren** → Config-URL eintragen.
+6. Kiosk aktivieren: `./scripts/install-kiosk.sh --device-owner` (bzw. `-DeviceOwner`).
+
+## Voraussetzungen
+
+**Handy (das Kindergerät)**
+
+- Android **8.0 (API 26)** oder neuer. Getestet: Huawei P30 Pro (Android 10). Ein altes Handy reicht.
+- Darf **zurückgesetzt** werden: Device Owner lässt sich nur auf einem Gerät **ohne Konten**
+  (Google, Samsung, Huawei …) setzen – praktisch heisst das Factory Reset.
+- **Spotify-App** installiert, angemeldet mit einem **Spotify-Premium**-Konto (z. B. Kinderkonto
+  im Family-Abo). Ohne Premium kann App Remote keine Alben gezielt starten.
+- WLAN für die Einrichtung; danach laufen heruntergeladene Alben auch offline.
+
+**Computer (nur für die Einrichtung)**
+
+- **adb** (Android Platform-Tools): <https://developer.android.com/tools/releases/platform-tools>,
+  im `PATH`. Unter Windows ggf. den USB-Treiber des Herstellers.
+- USB-Kabel (Daten, nicht nur Laden).
+- Zum Selbstbauen zusätzlich: JDK 17+, Android SDK (siehe [Bauen](#bauen)).
+
+**Spotify Developer-Konto** (kostenlos, mit beliebigem Spotify-Login): Die App braucht eine eigene
+**Client-ID** aus dem [Developer Dashboard](https://developer.spotify.com/dashboard). Im
+*Development Mode* dürfen nur dort freigeschaltete Konten (max. 25) die App nutzen – das Kinderkonto
+muss also eingetragen werden.
+
+**Inhalte:** eine öffentlich lesbare JSON-Datei mit den Kacheln (z. B. GitHub Gist), siehe
+[Inhalte konfigurieren](#inhalte-konfigurieren).
+
+### Release-APK
+
+Die APKs unter [Releases](https://github.com/jhofer/kids-android-kiosk/releases) enthalten **keine**
+Client-ID – sie wird im Elternbereich eingetragen. Im Spotify-Dashboard für das Release-APK eintragen:
+
+| | |
+|---|---|
+| Package name | `ch.kidsplayer` |
+| SHA1-Fingerprint | `92:A4:DE:2A:52:F7:B9:DB:FE:A8:03:BB:F7:54:28:5C:AC:38:37:94` |
+| Redirect URI | `kidsplayer://callback` |
+
+TODO(ungeprüft): dass Spotify dasselbe Package + SHA1 in mehreren Dashboard-Apps verschiedener
+Entwickler zulässt.
+
+Wer selbst baut, signiert mit dem eigenen Schlüssel und trägt dessen Fingerprint ein (siehe unten).
+Ein selbst gebautes APK lässt sich **nicht** über ein Release-APK installieren (und umgekehrt) –
+Android verlangt für Updates denselben Signaturschlüssel.
 
 ## Projektstruktur
 
@@ -42,17 +111,36 @@ ausschliesslich KidsPlayer (und Spotify im Hintergrund).
    SPOTIFY_REDIRECT_URI=kidsplayer://callback
    # optional: Config-URL, die beim ersten Start vorbelegt ist
    KIDSPLAYER_CONFIG_URL=https://example.blob.core.windows.net/kidsplayer/config.json
+   # optional: eigener Release-Schlüssel (sonst wird mit dem Debug-Keystore signiert)
+   RELEASE_STORE_FILE=/pfad/zu/kidsplayer.jks
+   RELEASE_STORE_PASSWORD=…
+   RELEASE_KEY_ALIAS=kidsplayer
+   RELEASE_KEY_PASSWORD=…
    ```
 
    Die Werte landen über `BuildConfig` in der App – Client-ID und Redirect-URI stehen nirgends im Code.
-   Alternativ können sie als Umgebungsvariablen gleichen Namens gesetzt werden (z. B. in CI).
+   Alternativ können sie als Umgebungsvariablen oder Gradle-Properties (`-PKEY=…`) gesetzt werden.
+   Die Client-ID ist nur ein Vorgabewert: Im Elternbereich lässt sie sich jederzeit ändern.
 
 4. Bauen und testen:
 
    ```bash
    ./gradlew assembleDebug          # APK: app/build/outputs/apk/debug/app-debug.apk
    ./gradlew testDebugUnitTest      # Unit-Tests
+   ./gradlew assembleRelease        # APK: app/build/outputs/apk/release/app-release.apk (R8-minifiziert)
    ```
+
+### Release veröffentlichen
+
+```bash
+./gradlew assembleRelease -PSPOTIFY_CLIENT_ID=        # ohne eingebaute Client-ID
+cp app/build/outputs/apk/release/app-release.apk KidsPlayer.apk
+gh release create v1.x.y KidsPlayer.apk --title "KidsPlayer 1.x.y" --notes "…"
+```
+
+Der Dateiname `KidsPlayer.apk` ist wichtig: Die Install-Skripte laden
+`releases/latest/download/KidsPlayer.apk`. Vorher `versionCode`/`versionName` in
+`app/build.gradle.kts` erhöhen.
 
 ### Spotify SDK (App Remote)
 
@@ -90,7 +178,9 @@ Die **Spotify Auth Library** (`com.spotify.android:auth`) kommt normal über Mav
      # Release-Build: entsprechend mit deinem eigenen Keystore/Alias
      ```
      Für Debug und Release unterschiedliche Fingerprints → beide eintragen.
-5. Die **Client ID** der App in `local.properties` als `SPOTIFY_CLIENT_ID` eintragen.
+   Für das fertige Release-APK: den Fingerprint aus [Release-APK](#release-apk).
+5. Die **Client ID** notieren: Sie kommt später im Elternbereich in das Feld „Client-ID“
+   (wer selbst baut, kann sie auch in `local.properties` als `SPOTIFY_CLIENT_ID` vorgeben).
 6. Solange die App im **Development Mode** ist, dürfen nur freigeschaltete Nutzer sie verwenden:
    unter **Settings → User Management** den **Spotify-Account des Kindes** (Name + E-Mail) hinzufügen.
 7. Wichtig: Der Account auf dem Handy braucht **Spotify Premium** (z. B. Teil eines Family-Abos) –
@@ -113,10 +203,18 @@ Die **Spotify Auth Library** (`com.spotify.android:auth`) kommt normal über Mav
 
 ### 3. App installieren und Spotify autorisieren
 
-1. `./gradlew installDebug` (oder `adb install app/build/outputs/apk/debug/app-debug.apk`).
+1. Handy per USB verbinden, auf dem Handy „USB-Debugging zulassen“ bestätigen, dann:
+   - fertiges Release: `./scripts/install-kiosk.sh` bzw.
+     `powershell -ExecutionPolicy Bypass -File scripts\install-kiosk.ps1`
+   - eigener Build: `./scripts/install-kiosk.sh app/build/outputs/apk/release/app-release.apk`
+     (oder `./gradlew installDebug`)
+
+   Das Skript prüft Android-Version, Spotify und vorhandene Konten, installiert und startet die App.
 2. KidsPlayer öffnen. Beim **ersten Start** wird die **Eltern-PIN** festgelegt (4–8 Ziffern,
    zweimal eingeben). Die PIN wird nur als PBKDF2-Hash mit Salt in DataStore gespeichert.
 3. Danach öffnet sich der **Elternbereich**:
+   - Unter **Spotify** die **Client-ID** eintragen und **„Client-ID speichern“** (entfällt, wenn
+     sie beim Bauen vorgegeben wurde).
    - **„Spotify neu autorisieren"** tippen → Spotify fragt einmalig nach der Berechtigung
      (Scope `app-remote-control`) → bestätigen. Der Status springt auf „Verbunden".
    - **Config-URL** eintragen und **„URL speichern"** (siehe [Inhalte](#inhalte-konfigurieren)).
@@ -131,6 +229,8 @@ Browser öffnen muss, ist der im Kiosk-Modus gesperrt.
 Handy per USB verbinden, dann:
 
 ```bash
+./scripts/install-kiosk.sh --device-owner      # fragt nach, bevor es den Device Owner setzt
+# oder direkt:
 adb shell dpm set-device-owner ch.kidsplayer/.kiosk.AdminReceiver
 ```
 
@@ -153,7 +253,7 @@ normal und zeigt dort einen Hinweis.
 Bildschirm-Timeout bleibt aktiv (Akku!). Nach dem Einschalten zeigt die App immer die Übersicht.
 
 **Updates per USB:** USB-Debugging bleibt im Kiosk erlaubt. Ein neues APK lässt sich jederzeit mit
-`adb install -r app/build/outputs/apk/debug/app-debug.apk` einspielen – **solange es mit demselben
+`./scripts/install-kiosk.sh` (neuestes Release) oder `adb install -r <apk>` einspielen – **solange es mit demselben
 Schlüssel signiert ist** (Debug-Builds: `%USERPROFILE%\.android\debug.keystore`, unbedingt sichern!).
 Ein anders signiertes APK lehnt Android ab; dann hilft nur Device Owner entfernen + neu einrichten.
 Auch der SHA-1 im Spotify-Dashboard hängt an diesem Schlüssel.
@@ -317,5 +417,13 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   (auf dem P30 Pro geprüft): während der Sperre Bildschirm-Timeout 5 s und „Beim Laden aktiv lassen“
   aus (beides per Device Owner), danach wieder die alten Werte. Wer den Device Owner neu setzt,
   bekommt `lockNow` (sofort aus statt nach ~8 s).
+- **Release-APK (R8-minifiziert)**: auf dem Emulator gestartet (Kacheln, Elternbereich, Client-ID
+  speichern). TODO(Gerät): Wiedergabe mit Spotify auf einem echten Gerät – App Remote nutzt Gson und
+  Reflection, die Keep-Regeln stehen in `app/proguard-rules.pro`.
 - Auf dem Gerät nicht getestet (kein Emulator in der Build-Umgebung): Kiosk-Richtlinien,
   Lautstärkebegrenzung bei verschiedenen Herstellern, Spotify-Verbindung.
+
+## Lizenz
+
+[MIT](LICENSE). Das mitgelieferte Spotify App Remote SDK (`libs/spotify-app-remote/*.aar`) steht unter
+der Apache-2.0-Lizenz von Spotify. „Spotify“ ist eine Marke von Spotify AB.
