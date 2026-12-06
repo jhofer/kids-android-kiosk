@@ -12,5 +12,6 @@ public interface PlayerApi {
     CallResult<Empty> resume();
     CallResult<Empty> skipNext();
     CallResult<Empty> skipPrevious();
+    CallResult<Empty> setRepeat(int repeatMode);
     Subscription<PlayerState> subscribeToPlayerState();
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import ch.kidsplayer.ui.common.rememberClickThrottle
 import ch.kidsplayer.ui.theme.Mint
 import ch.kidsplayer.ui.theme.Peach
 import ch.kidsplayer.ui.theme.Plum
+import ch.kidsplayer.ui.theme.Sun
 import coil3.compose.AsyncImage
 
 @Composable
@@ -58,6 +60,7 @@ fun PlayerScreen(
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onHome: () -> Unit,
 ) {
     val throttle = rememberClickThrottle(600)
@@ -78,10 +81,12 @@ fun PlayerScreen(
             Controls(
                 modifier = m,
                 isPaused = state.isPaused,
+                repeatOne = state.repeatOne,
                 enabled = musicAvailable,
                 onTogglePause = throttle.guard(onTogglePause),
                 onNext = throttle.guard(onNext),
                 onPrevious = throttle.guard(onPrevious),
+                onToggleRepeat = throttle.guard(onToggleRepeat),
                 onHome = throttle.guard(onHome),
             )
         }
@@ -129,10 +134,12 @@ private fun CoverImage(state: PlayerUiState, fallbackCover: Any?) {
 private fun Controls(
     modifier: Modifier,
     isPaused: Boolean,
+    repeatOne: Boolean,
     enabled: Boolean,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onToggleRepeat: () -> Unit,
     onHome: () -> Unit,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -152,6 +159,22 @@ private fun Controls(
                 container = Mint, size = 100.dp, enabled = enabled)
         }
         Spacer(Modifier.height(28.dp))
-        BigRoundButton(Icons.Rounded.Home, stringResource(R.string.cd_home), onHome, container = Plum, size = 100.dp)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Dauerschleife: an = sonnengelb, aus = blass. Gleiches Symbol, damit Kinder es wiedererkennen.
+            BigRoundButton(
+                Icons.Rounded.RepeatOne,
+                stringResource(if (repeatOne) R.string.cd_repeat_on else R.string.cd_repeat_off),
+                onToggleRepeat,
+                container = if (repeatOne) Sun else Color.White.copy(alpha = 0.7f),
+                content = if (repeatOne) Plum else Plum.copy(alpha = 0.45f),
+                size = 100.dp,
+                enabled = enabled,
+            )
+            BigRoundButton(Icons.Rounded.Home, stringResource(R.string.cd_home), onHome, container = Plum, size = 100.dp)
+        }
     }
 }

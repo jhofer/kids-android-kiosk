@@ -48,6 +48,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                             onTogglePause = vm::togglePause,
                             onNext = vm::next,
                             onPrevious = vm::previous,
+                            onToggleRepeat = vm::toggleRepeat,
                             onHome = vm::goHome,
                         )
                         Screen.PinEntry -> PinPad(

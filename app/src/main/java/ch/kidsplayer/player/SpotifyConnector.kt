@@ -13,6 +13,7 @@ import com.spotify.android.appremote.api.error.UserNotAuthorizedException
 import com.spotify.protocol.client.Subscription
 import com.spotify.protocol.types.Image
 import com.spotify.protocol.types.PlayerState
+import com.spotify.protocol.types.Repeat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -183,6 +184,7 @@ class SpotifyConnector(
                 trackTitle = track?.name,
                 artist = track?.artist?.name,
                 isPaused = ps.isPaused,
+                repeatOne = ps.playbackOptions?.repeatMode == Repeat.ONE,
             )
         }
         val imageUri = track?.imageUri
@@ -207,6 +209,8 @@ class SpotifyConnector(
         _state.update { it.copy(cover = null) }
         lastImageUri = null
         r.playerApi.play(uri).setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
+        // Neue Auswahl startet ohne Dauerschleife – sonst liefe unbemerkt das erste Lied endlos.
+        if (_state.value.repeatOne) setRepeatOne(false)
     }
 
     override fun pause() {
@@ -223,6 +227,14 @@ class SpotifyConnector(
 
     override fun next() {
         connected?.playerApi?.skipNext()
+    }
+
+    override fun setRepeatOne(enabled: Boolean) {
+        val r = connected ?: return
+        // Sofort anzeigen; das PlayerState-Abo bestätigt bzw. korrigiert den Zustand.
+        _state.update { it.copy(repeatOne = enabled) }
+        r.playerApi.setRepeat(if (enabled) Repeat.ONE else Repeat.OFF)
+            .setErrorCallback { t -> Log.w(TAG, "setRepeat fehlgeschlagen", t) }
     }
 
     override fun previous() {

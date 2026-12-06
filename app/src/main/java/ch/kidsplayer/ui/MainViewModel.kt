@@ -116,6 +116,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     fun next() = c.musicPlayer.next()
     fun previous() = c.musicPlayer.previous()
+    fun toggleRepeat() = c.musicPlayer.setRepeatOne(!player.value.repeatOne)
 
     fun goHome() {
         // Aus PIN-Einrichtung beim ersten Start kommt man nicht ohne PIN heraus.

@@ -245,7 +245,8 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 **Kinder:**
 - Übersicht mit grossen, runden Cover-Kacheln (2 Spalten hochkant, 3–4 quer), kein Text.
 - Tippen startet die Wiedergabe und öffnet den Player: grosses Cover, Play/Pause, Vor, Zurück,
-  Zur-Übersicht – alle Knöpfe ≥ 96 dp.
+  Dauerschleife (aktuelles Lied wiederholen, leuchtet gelb wenn an), Zur-Übersicht – alle Knöpfe ≥ 96 dp.
+  Eine neue Auswahl in der Übersicht schaltet die Dauerschleife wieder aus.
 - Schutz gegen wildes Tippen (Throttle), Zurück-Taste führt nie aus der App.
 - Probleme (Spotify nicht verbunden o. Ä.) zeigen nur einen grossen, schlafenden Mond.
 

@@ -6,6 +6,8 @@
     <string name="cd_next">Nächstes Lied</string>
     <string name="cd_previous">Vorheriges Lied</string>
     <string name="cd_home">Zur Übersicht</string>
+    <string name="cd_repeat_on">Lied wiederholen: an</string>
+    <string name="cd_repeat_off">Lied wiederholen: aus</string>
     <string name="cd_music_sleeping">Musik schläft gerade</string>
     <string name="cd_night">Schlafenszeit</string>
     <string name="admin_description">Sperrt das Gerät im Kiosk-Modus, sodass nur KidsPlayer und Spotify laufen.</string>

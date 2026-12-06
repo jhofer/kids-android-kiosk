@@ -19,6 +19,8 @@ data class PlayerUiState(
     val artist: String? = null,
     val isPaused: Boolean = true,
     val cover: Bitmap? = null,
+    /** Aktuelles Lied läuft in Dauerschleife. */
+    val repeatOne: Boolean = false,
     /** Technischer Grund (nur für den Elternbereich, nie für Kinder). */
     val problem: String? = null,
 )
@@ -34,4 +36,6 @@ interface MusicPlayer {
     fun togglePause()
     fun next()
     fun previous()
+    /** Aktuelles Lied in Dauerschleife (an/aus). */
+    fun setRepeatOne(enabled: Boolean)
 }
