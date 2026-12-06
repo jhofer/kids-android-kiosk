@@ -2,8 +2,6 @@ package ch.kidsplayer.player
 
 import ch.kidsplayer.player.ContentGuard.Action
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContentGuardTest {
@@ -19,22 +17,10 @@ class ContentGuardTest {
     }
 
     @Test
-    fun `next on the last track (single) starts again from the beginning`() {
+    fun `foreign track after the album means the album is finished`() {
         val g = ContentGuard()
         g.onPlay(album, 0)
-        g.onNext(60_000)
-        assertEquals(Action.RESTART, g.onState(61_000, other, "spotify:station:x", false))
-        assertFalse(g.restartPending)
-    }
-
-    @Test
-    fun `album ending by itself stops and the next play restarts`() {
-        val g = ContentGuard()
-        g.onPlay(album, 0)
-        assertEquals(Action.STOP, g.onState(600_000, other, null, false))
-        assertTrue(g.restartPending)
-        g.onPlay(album, 700_000)
-        assertFalse(g.restartPending)
+        assertEquals(Action.FINISHED, g.onState(600_000, other, "spotify:station:x", false))
     }
 
     @Test
@@ -50,16 +36,8 @@ class ContentGuardTest {
     fun `only one action per foreign track`() {
         val g = ContentGuard()
         g.onPlay(album, 0)
-        assertEquals(Action.STOP, g.onState(600_000, other, null, false))
+        assertEquals(Action.FINISHED, g.onState(600_000, other, null, false))
         assertEquals(Action.NONE, g.onState(600_500, other, null, false))
-    }
-
-    @Test
-    fun `next long ago does not count`() {
-        val g = ContentGuard()
-        g.onPlay(album, 0)
-        g.onNext(10_000)
-        assertEquals(Action.STOP, g.onState(300_000, other, null, false))
     }
 
     @Test
@@ -67,7 +45,7 @@ class ContentGuardTest {
         val g = ContentGuard()
         g.onPlay(playlist, 0)
         assertEquals(Action.NONE, g.onState(10_000, other, "spotify:user:spotify:playlist:PPP", false))
-        assertEquals(Action.STOP, g.onState(300_000, other, "spotify:station:xyz", false))
+        assertEquals(Action.FINISHED, g.onState(300_000, other, "spotify:station:xyz", false))
     }
 
     @Test
@@ -75,7 +53,7 @@ class ContentGuardTest {
         val g = ContentGuard()
         g.onPlay(playlist, 0)
         assertEquals(Action.NONE, g.onState(10_000, other, playlist, false, autoplay = false))
-        assertEquals(Action.STOP, g.onState(300_000, other, playlist, false, autoplay = true))
+        assertEquals(Action.FINISHED, g.onState(300_000, other, playlist, false, autoplay = true))
     }
 
     @Test
@@ -83,5 +61,14 @@ class ContentGuardTest {
         val g = ContentGuard()
         g.onPlay(album, 0)
         assertEquals(Action.NONE, g.onState(300_000, other, null, true))
+    }
+
+    @Test
+    fun `next tile follows, after the last tile the first`() {
+        val list = listOf("a", "b", "c")
+        assertEquals("b", ContentGuard.nextInList(list, "a"))
+        assertEquals("a", ContentGuard.nextInList(list, "c"))
+        assertEquals("x", ContentGuard.nextInList(list, "x"))
+        assertEquals("a", ContentGuard.nextInList(listOf("a"), "a"))
     }
 }

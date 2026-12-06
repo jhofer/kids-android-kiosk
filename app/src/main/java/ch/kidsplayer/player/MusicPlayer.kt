@@ -19,6 +19,8 @@ data class PlayerUiState(
     val artist: String? = null,
     val trackUri: String? = null,
     val albumUri: String? = null,
+    /** Zuletzt gewählte Kachel (Album/Playlist), auch nach automatischem Wechsel zur nächsten. */
+    val contextUri: String? = null,
     /** Wiedergabeposition laut letztem Spotify-Ereignis und dessen Zeitpunkt (elapsedRealtime). */
     val positionMs: Long = 0,
     val positionAtMs: Long = 0,

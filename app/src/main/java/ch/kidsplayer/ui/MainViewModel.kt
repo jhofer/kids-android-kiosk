@@ -128,6 +128,15 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
             _screen.collect { s -> c.focus.parentsActive = s !is Screen.Home && s !is Screen.Player }
         }
         viewModelScope.launch {
+            // Album zu Ende → nächste Kachel läuft: Player zeigt sie an.
+            player.map { it.contextUri }.distinctUntilChanged().collect { uri ->
+                val s = _screen.value
+                if (s is Screen.Player && uri != null && uri != s.item.spotifyUri) {
+                    tiles.value.firstOrNull { it.item.spotifyUri == uri }?.let { _screen.value = Screen.Player(it.item) }
+                }
+            }
+        }
+        viewModelScope.launch {
             // Bei Beginn der Nachtsperre zurück zur Übersicht (Schlafbildschirm liegt darüber).
             nightActive.collect { night -> if (night && _screen.value is Screen.Player) _screen.value = Screen.Home }
         }

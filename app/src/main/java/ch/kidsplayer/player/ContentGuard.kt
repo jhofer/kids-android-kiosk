@@ -1,45 +1,31 @@
 package ch.kidsplayer.player
 
 /**
- * Hält die Wiedergabe im gewählten Album bzw. in der gewählten Playlist. Nach dem letzten Lied
- * spielt Spotify sonst per "Autoplay" fremde, ähnliche Lieder.
- *
- * - Fremdes Lied kurz nach "Weiter" (letztes Lied, z. B. Single) → [Action.RESTART]: von vorn.
- * - Fremdes Lied ohne "Weiter" (Album zu Ende) → [Action.STOP]: anhalten; das nächste Play
- *   startet das Gewählte von vorn ([restartPending]).
+ * Hält die Wiedergabe in den Kacheln der Kinder. Nach dem letzten Lied spielt Spotify sonst per
+ * "Autoplay" fremde, ähnliche Lieder. Stattdessen meldet [onState] das Ende des Gewählten
+ * ([Action.FINISHED]) – egal ob von selbst zu Ende gelaufen oder per "Weiter" beim letzten Lied –
+ * und der Aufrufer startet das Album der nächsten Kachel ([nextInList]).
  *
  * Erkennung: bei Alben gehört jedes Lied zum Album; bei Playlists meldet Spotify den Kontext-Typ
  * "music_autoplay" (die Kontext-URI bleibt dabei gleich – auf dem P30 Pro beobachtet) oder einen
  * anderen Kontext.
  */
 class ContentGuard(
-    private val nextWindowMs: Long = 5_000,
-    /** Nach einer neuen Wahl/Aktion kommen noch Ereignisse vom alten Stand – nicht werten. */
+    /** Nach einer neuen Wahl kommen noch Ereignisse vom alten Stand – nicht werten. */
     private val graceMs: Long = 4_000,
 ) {
-    enum class Action { NONE, RESTART, STOP }
+    enum class Action { NONE, FINISHED }
 
     var contextUri: String? = null
         private set
 
-    /** Album ist zu Ende gelaufen: Play soll von vorn beginnen statt Autoplay fortzusetzen. */
-    var restartPending = false
-        private set
-
-    private var lastNextAt: Long? = null
     /** Bis dann werden Zustände nicht gewertet; danach den letzten Zustand erneut prüfen. */
     var graceUntil = Long.MIN_VALUE
         private set
 
     fun onPlay(uri: String, now: Long) {
         contextUri = uri
-        restartPending = false
-        lastNextAt = null
         graceUntil = now + graceMs
-    }
-
-    fun onNext(now: Long) {
-        lastNextAt = now
     }
 
     /**
@@ -61,22 +47,20 @@ class ContentGuard(
             autoplay || (!playerContextUri.isNullOrBlank() && idOf(playerContextUri) != idOf(ctx))
         }
         if (!foreign) return Action.NONE
-        val next = lastNextAt
-        lastNextAt = null
         graceUntil = now + graceMs
-        return if (next != null && now - next <= nextWindowMs) {
-            restartPending = false
-            Action.RESTART
-        } else {
-            restartPending = true
-            Action.STOP
-        }
+        return Action.FINISHED
     }
 
-    private companion object {
-        const val ALBUM_PREFIX = "spotify:album:"
+    companion object {
+        private const val ALBUM_PREFIX = "spotify:album:"
 
         /** Letzter Teil der URI – Spotify meldet Playlists teils als spotify:user:…:playlist:ID. */
-        fun idOf(uri: String) = uri.substringAfterLast(':')
+        private fun idOf(uri: String) = uri.substringAfterLast(':')
+
+        /** Nächste Kachel nach [current]; nach der letzten wieder die erste. Unbekannt → [current]. */
+        fun nextInList(uris: List<String>, current: String): String {
+            val i = uris.indexOf(current)
+            return if (i < 0) current else uris[(i + 1) % uris.size]
+        }
     }
 }

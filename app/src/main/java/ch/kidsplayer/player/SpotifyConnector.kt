@@ -37,6 +37,8 @@ class SpotifyConnector(
     private val clientId: String,
     private val redirectUri: String,
     private val scope: CoroutineScope,
+    /** Album/Playlist, das nach dem Ende von [String] folgt (nächste Kachel). */
+    private val nextContent: (String) -> String = { it },
 ) : MusicPlayer {
 
     private val appContext = context.applicationContext
@@ -228,20 +230,20 @@ class SpotifyConnector(
         }
         when (contentGuard.onState(now, trackAlbumUri, playerContextUri, paused, playerContextAutoplay)) {
             ContentGuard.Action.NONE -> Unit
-            ContentGuard.Action.RESTART -> contentGuard.contextUri?.let {
-                Log.i(TAG, "Fremdes Lied nach Weiter → $it von vorn")
-                play(it)
-            }
-            ContentGuard.Action.STOP -> {
-                Log.i(TAG, "Gewähltes zu Ende, fremdes Lied (Autoplay) → Stopp")
-                pause()
+            ContentGuard.Action.FINISHED -> contentGuard.contextUri?.let {
+                val next = nextContent(it)
+                Log.i(TAG, "$it zu Ende (sonst Spotify-Autoplay) → $next")
+                play(next, fromStart = true)
             }
         }
     }
 
     // --- Steuerung -------------------------------------------------------------------------
 
-    override fun play(uri: String) {
+    override fun play(uri: String) = play(uri, fromStart = false)
+
+    /** [fromStart]: beim ersten Lied beginnen – Spotify setzt kürzlich gespielte Alben sonst fort. */
+    private fun play(uri: String, fromStart: Boolean) {
         val r = connected
         if (r == null) {
             // Wunsch merken und abspielen, sobald die Verbindung steht.
@@ -252,7 +254,9 @@ class SpotifyConnector(
         _state.update { it.copy(cover = null) }
         lastImageUri = null
         contentGuard.onPlay(uri, android.os.SystemClock.elapsedRealtime())
-        r.playerApi.play(uri).setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
+        _state.update { it.copy(contextUri = uri) }
+        val call = if (fromStart) r.playerApi.skipToIndex(uri, 0) else r.playerApi.play(uri)
+        call.setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
         // Neue Auswahl startet ohne Dauerschleife – sonst liefe unbemerkt das erste Lied endlos.
         if (_state.value.repeatOne) setRepeatOne(false)
     }
@@ -262,9 +266,7 @@ class SpotifyConnector(
     }
 
     override fun resume() {
-        // Album war zu Ende (Autoplay gestoppt): von vorn statt mit dem fremden Lied weiter.
-        val restart = contentGuard.contextUri?.takeIf { contentGuard.restartPending }
-        if (restart != null) play(restart) else connected?.playerApi?.resume()
+        connected?.playerApi?.resume()
     }
 
     override fun togglePause() {
@@ -272,7 +274,6 @@ class SpotifyConnector(
     }
 
     override fun next() {
-        contentGuard.onNext(android.os.SystemClock.elapsedRealtime())
         connected?.playerApi?.skipNext()
     }
 

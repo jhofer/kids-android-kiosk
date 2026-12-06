@@ -12,6 +12,7 @@ import ch.kidsplayer.player.AlbumTrackIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import ch.kidsplayer.player.BluetoothAudio
+import ch.kidsplayer.player.ContentGuard
 import ch.kidsplayer.player.NotAuthorizedException
 import ch.kidsplayer.player.SpotifyConnector
 import ch.kidsplayer.player.SpotifyWebApi
@@ -55,6 +56,10 @@ class AppContainer(val app: Application) {
         clientId = BuildConfig.SPOTIFY_CLIENT_ID,
         redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
         scope = appScope,
+        // Album zu Ende → nächste Kachel (statt Spotify-Autoplay mit fremden Liedern).
+        nextContent = { uri ->
+            ContentGuard.nextInList(configRepository.state.value.items.map { it.spotifyUri }, uri)
+        },
     )
     val kiosk = KioskManager(app, MainActivity::class.java)
     val bluetooth = BluetoothAudio(app, appScope)
