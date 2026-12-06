@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import ch.kidsplayer.player.ConnectionStatus
 import ch.kidsplayer.player.FocusGuard
 import ch.kidsplayer.player.FocusState
@@ -39,8 +40,15 @@ class FocusController(
     private var isEnabled = true
     private var relockJob: Job? = null
     /** Ursprünglicher Bildschirm-Timeout, solange wir ihn verkürzt haben. */
-    private var savedTimeout: Int? = null
-    private var savedStayOn: Int? = null
+    /** Dauerhaft gespeichert: wird die App während der Sperre beendet (Update, Absturz), stellt
+     *  der nächste Start die alten Werte wieder her. */
+    private val prefs = context.getSharedPreferences("focus_saved_settings", Context.MODE_PRIVATE)
+    private var savedTimeout: Int?
+        get() = prefs.getInt(KEY_TIMEOUT, -1).takeIf { it >= 0 }
+        set(v) = prefs.edit(commit = true) { if (v == null) remove(KEY_TIMEOUT) else putInt(KEY_TIMEOUT, v) }
+    private var savedStayOn: Int?
+        get() = prefs.getInt(KEY_STAY_ON, -1).takeIf { it >= 0 }
+        set(v) = prefs.edit(commit = true) { if (v == null) remove(KEY_STAY_ON) else putInt(KEY_STAY_ON, v) }
 
     private val _state = MutableStateFlow<FocusState>(FocusState.Free)
     val state: StateFlow<FocusState> = _state.asStateFlow()
@@ -61,6 +69,7 @@ class FocusController(
 
     fun start() {
         // Nach Absturz/Neustart: verkürzten Timeout nicht stehen lassen.
+        restoreTimeout()
         if (kiosk.screenOffTimeout() <= SHORT_TIMEOUT_MS) kiosk.setScreenOffTimeout(DEFAULT_TIMEOUT_MS)
         ContextCompat.registerReceiver(
             context, screenOnReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -161,5 +170,7 @@ class FocusController(
         const val RELOCK_MS = 5_000L
         const val SHORT_TIMEOUT_MS = 5_000
         const val DEFAULT_TIMEOUT_MS = 30_000
+        const val KEY_TIMEOUT = "screen_off_timeout"
+        const val KEY_STAY_ON = "stay_on_while_plugged_in"
     }
 }
