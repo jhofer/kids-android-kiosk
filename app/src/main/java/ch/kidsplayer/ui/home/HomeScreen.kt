@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,30 +69,53 @@ fun HomeScreen(
     onRefresh: () -> Unit = {},
     topEnd: @Composable () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize()) {
-        // Kopfzeile: rechts der Bluetooth-Knopf (links liegt die versteckte Eltern-Ecke).
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), horizontalArrangement = Arrangement.End) {
-            topEnd()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight
+        val grid: @Composable (Modifier) -> Unit = { m -> PullableGrid(m, tiles, onTileClick, refreshing, onRefresh) }
+        if (landscape) {
+            // Querformat: Höhe ist knapp → Bluetooth-Knopf in eine Spalte rechts neben die Kacheln.
+            Row(Modifier.fillMaxSize()) {
+                grid(Modifier.weight(1f).fillMaxHeight())
+                Box(Modifier.fillMaxHeight().padding(top = 20.dp, end = 20.dp)) { topEnd() }
+            }
+        } else {
+            // Hochformat: Kopfzeile, rechts der Bluetooth-Knopf (links liegt die versteckte Eltern-Ecke).
+            Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), horizontalArrangement = Arrangement.End) {
+                    topEnd()
+                }
+                grid(Modifier.weight(1f).fillMaxWidth())
+            }
         }
-        // Lange nach unten ziehen → Inhalte/Playlist neu laden.
-        val pullState = rememberPullToRefreshState()
-        Box(
-            Modifier.weight(1f).pullToRefresh(
-                isRefreshing = refreshing,
-                state = pullState,
-                threshold = PULL_THRESHOLD,
-                onRefresh = onRefresh,
-            ),
-        ) {
-            TileGrid(tiles, onTileClick)
-            PullToRefreshDefaults.Indicator(
-                state = pullState,
-                isRefreshing = refreshing,
-                maxDistance = PULL_THRESHOLD,
-                modifier = Modifier.align(Alignment.TopCenter),
-                color = Plum,
-            )
-        }
+    }
+}
+
+/** Kachel-Raster; lange nach unten ziehen → Inhalte/Playlist neu laden. */
+@Composable
+private fun PullableGrid(
+    modifier: Modifier,
+    tiles: List<Tile>,
+    onTileClick: (ContentItem) -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val pullState = rememberPullToRefreshState()
+    Box(
+        modifier.pullToRefresh(
+            isRefreshing = refreshing,
+            state = pullState,
+            threshold = PULL_THRESHOLD,
+            onRefresh = onRefresh,
+        ),
+    ) {
+        TileGrid(tiles, onTileClick)
+        PullToRefreshDefaults.Indicator(
+            state = pullState,
+            isRefreshing = refreshing,
+            maxDistance = PULL_THRESHOLD,
+            modifier = Modifier.align(Alignment.TopCenter),
+            color = Plum,
+        )
     }
 }
 
