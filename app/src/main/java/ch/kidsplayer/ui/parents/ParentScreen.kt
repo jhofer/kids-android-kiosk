@@ -3,6 +3,7 @@ package ch.kidsplayer.ui.parents
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,7 +103,8 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow: bei grosser Systemschrift umbrechen statt Buchstaben zu stapeln.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = actions::reauthorizeSpotify) { Text("Spotify neu autorisieren") }
                     OutlinedButton(onClick = actions::reconnectSpotify) { Text("Neu verbinden") }
                 }
@@ -119,12 +121,12 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                 val src = when (state.config.source) {
                     ConfigSource.REMOTE -> "aus dem Internet"
                     ConfigSource.CACHE -> "aus dem lokalen Cache (offline)"
-                    ConfigSource.BUNDLED -> "mitgelieferte Beispiel-Config"
+                    ConfigSource.BUNDLED -> "mitgelieferte Config"
                     ConfigSource.NONE -> "–"
                 }
                 Text("${state.config.items.size} Kacheln, $src" + if (state.config.loading) " – lade …" else "")
                 state.config.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { actions.saveConfigUrl(url) }, enabled = url.trim() != s.configUrl) { Text("URL speichern") }
                     OutlinedButton(onClick = actions::reloadContent) { Text("Inhalte neu laden") }
                 }
@@ -140,7 +142,7 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
             }
 
             Section("Schlaf-Timer") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SLEEP_OPTIONS.forEach { m ->
                         FilterChip(
                             selected = s.sleepTimerMinutes == m,
@@ -168,7 +170,7 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                     )
                 } else {
                     Text(if (k.lockTaskActive) "Aktiv – Gerät ist gesperrt." else "Pausiert (Wartung).")
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (k.lockTaskActive) {
                             Button(onClick = actions::stopKiosk) { Text("Kiosk beenden (Wartung)") }
                         } else {
