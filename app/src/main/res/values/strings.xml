@@ -8,4 +8,5 @@
     <string name="cd_home">Zur Übersicht</string>
     <string name="cd_music_sleeping">Musik schläft gerade</string>
     <string name="cd_night">Schlafenszeit</string>
+    <string name="admin_description">Sperrt das Gerät im Kiosk-Modus, sodass nur KidsPlayer und Spotify laufen.</string>
 </resources>

@@ -96,6 +96,12 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                 Text("Status: $status")
                 p.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 p.trackTitle?.let { Text("Läuft: $it${p.artist?.let { a -> " – $a" } ?: ""}", style = MaterialTheme.typography.bodySmall) }
+                if (state.kiosk.lockTaskActive) {
+                    Text(
+                        "Tipp: Falls die Autorisierung einen Browser öffnen muss, vorher den Kiosk (unten) pausieren.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = actions::reauthorizeSpotify) { Text("Spotify neu autorisieren") }
                     OutlinedButton(onClick = actions::reconnectSpotify) { Text("Neu verbinden") }

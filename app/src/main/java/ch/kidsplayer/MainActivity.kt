@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -28,7 +31,11 @@ class MainActivity : ComponentActivity() {
     private val container get() = (application as KidsPlayerApp).container
     private val vm: MainViewModel by viewModels { MainViewModel.factory(container) }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var authInProgress = false
+
     private val spotifyAuthLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        authInProgress = false
         vm.onSpotifyAuthResult(SpotifyAuth.parseResult(result.resultCode, result.data))
     }
 
@@ -49,6 +56,9 @@ class MainActivity : ComponentActivity() {
                 vm.events.collect { event ->
                     when (event) {
                         UiEvent.StartSpotifyAuth -> startSpotifyAuth()
+                        UiEvent.StopKiosk -> container.kiosk.stopForMaintenance(this@MainActivity)
+                        UiEvent.StartKiosk -> container.kiosk.resume(this@MainActivity)
+                        UiEvent.RemoveDeviceOwner -> container.kiosk.removeDeviceOwner(this@MainActivity)
                     }
                 }
             }
@@ -62,7 +72,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        handler.removeCallbacks(reclaimForeground)
+        // Kiosk (Lock-Task) betreten, falls Device Owner und nicht im Wartungsmodus.
+        container.kiosk.enterIfPossible(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Im Kiosk darf Spotify (Lock-Task-Paket) zwar starten, aber seine Oberfläche soll nicht
+        // vor dem Kind stehen bleiben: KidsPlayer kurz danach wieder nach vorne holen.
+        // Nicht bei ausgeschaltetem Bildschirm und nicht während der Spotify-Autorisierung.
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        if (container.kiosk.isLockTaskActive && power.isInteractive && !authInProgress && !isFinishing) {
+            handler.postDelayed(reclaimForeground, 1_500)
+        }
+    }
+
+    private val reclaimForeground = Runnable {
+        // TODO: Auf echtem Gerät prüfen, ob Spotify beim Verbinden seine UI zeigt und ob das
+        //  Zurückholen (Background-Activity-Start als Device Owner) auf allen Android-Versionen klappt.
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
     override fun onDestroy() {
+        handler.removeCallbacks(reclaimForeground)
         unregisterReceiver(screenOffReceiver)
         super.onDestroy()
     }
@@ -73,10 +108,12 @@ class MainActivity : ComponentActivity() {
             return
         }
         try {
+            authInProgress = true
             spotifyAuthLauncher.launch(
                 SpotifyAuth.createIntent(this, BuildConfig.SPOTIFY_CLIENT_ID, BuildConfig.SPOTIFY_REDIRECT_URI),
             )
         } catch (e: ActivityNotFoundException) {
+            authInProgress = false
             vm.onSpotifyAuthUnavailable("Spotify-Login konnte nicht gestartet werden: ${e.message}")
         }
     }

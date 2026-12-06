@@ -11,7 +11,6 @@ import ch.kidsplayer.config.ContentItem
 import ch.kidsplayer.data.PinAttemptLimiter
 import ch.kidsplayer.data.PinHasher
 import ch.kidsplayer.data.Settings
-import ch.kidsplayer.kiosk.KioskStatus
 import ch.kidsplayer.player.PlayerUiState
 import ch.kidsplayer.player.SpotifyAuth
 import ch.kidsplayer.ui.home.Tile
@@ -44,6 +43,9 @@ sealed interface Screen {
 /** Einmalige Aktionen, die die Activity ausführen muss. */
 sealed interface UiEvent {
     data object StartSpotifyAuth : UiEvent
+    data object StopKiosk : UiEvent
+    data object StartKiosk : UiEvent
+    data object RemoveDeviceOwner : UiEvent
 }
 
 class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
@@ -71,8 +73,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     val player: StateFlow<PlayerUiState> = c.musicPlayer.state
     val nightActive: StateFlow<Boolean> = c.parentalControls.nightActive
 
-    // TODO(Phase e): echter Kiosk-Status
-    private val kioskStatus = MutableStateFlow(KioskStatus())
+    private val kioskStatus = c.kiosk.status
 
     val parentState: StateFlow<ParentUiState?> = combine(
         settings, c.configRepository.state, player,
@@ -253,9 +254,20 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         _screen.value = Screen.PinSetup(canCancel = true)
     }
 
-    override fun stopKiosk() = Unit // TODO(Phase e)
-    override fun startKiosk() = Unit // TODO(Phase e)
-    override fun removeDeviceOwner() = Unit // TODO(Phase e)
+    override fun stopKiosk() {
+        _events.trySend(UiEvent.StopKiosk)
+        _parentMessage.value = "Kiosk pausiert. Er startet beim nächsten App-/Geräteneustart automatisch wieder."
+    }
+
+    override fun startKiosk() {
+        _events.trySend(UiEvent.StartKiosk)
+        _parentMessage.value = null
+    }
+
+    override fun removeDeviceOwner() {
+        _events.trySend(UiEvent.RemoveDeviceOwner)
+        _parentMessage.value = "Device Owner entfernt – KidsPlayer ist jetzt eine normale App."
+    }
 
     companion object {
         fun factory(c: AppContainer): ViewModelProvider.Factory = viewModelFactory {

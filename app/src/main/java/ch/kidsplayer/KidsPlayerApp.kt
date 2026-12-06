@@ -4,6 +4,7 @@ import android.app.Application
 import ch.kidsplayer.config.ConfigRepository
 import ch.kidsplayer.data.CoverCache
 import ch.kidsplayer.data.SettingsStore
+import ch.kidsplayer.kiosk.KioskManager
 import ch.kidsplayer.player.ParentalControls
 import ch.kidsplayer.player.SpotifyConnector
 import ch.kidsplayer.player.VolumeEnforcer
@@ -32,6 +33,7 @@ class AppContainer(val app: Application) {
         redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
         scope = appScope,
     )
+    val kiosk = KioskManager(app, MainActivity::class.java)
     val parentalControls = ParentalControls(
         scope = appScope,
         settings = settings.settings,
