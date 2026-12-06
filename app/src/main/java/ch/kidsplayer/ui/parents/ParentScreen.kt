@@ -53,6 +53,8 @@ data class ParentUiState(
     val kiosk: KioskStatus,
     val sleepRemainingMin: Int?,
     val message: String?,
+    /** Heute schon gehörte Minuten (für das Tageslimit). */
+    val usedTodayMin: Int = 0,
 )
 
 interface ParentActions {
@@ -61,6 +63,9 @@ interface ParentActions {
     fun reloadContent()
     fun setMaxVolume(percent: Int)
     fun setSleepTimer(minutes: Int)
+    fun setDailyLimit(minutes: Int)
+    fun grantExtraTime(minutes: Int)
+    fun resetDailyUsage()
     fun setNightLock(enabled: Boolean, start: Int, end: Int)
     fun reauthorizeSpotify()
     fun reconnectSpotify()
@@ -72,6 +77,7 @@ interface ParentActions {
 }
 
 private val SLEEP_OPTIONS = listOf(0, 15, 30, 45, 60, 90)
+private val DAILY_LIMIT_OPTIONS = listOf(0, 30, 60, 90, 120, 180)
 
 @Composable
 fun ParentScreen(state: ParentUiState, actions: ParentActions) {
@@ -157,6 +163,31 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                         (state.sleepRemainingMin?.let { " Noch ca. $it min." } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+
+            Section("Tageslimit (Hörzeit pro Tag)") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DAILY_LIMIT_OPTIONS.forEach { m ->
+                        FilterChip(
+                            selected = s.dailyLimitMinutes == m,
+                            onClick = { actions.setDailyLimit(m) },
+                            label = { Text(if (m == 0) "Aus" else "$m") },
+                        )
+                    }
+                }
+                Text(
+                    if (s.dailyLimitMinutes == 0) {
+                        "Kein Limit. Heute gehört: ${state.usedTodayMin} min."
+                    } else {
+                        "Heute gehört: ${state.usedTodayMin} von ${s.dailyLimitMinutes} min. " +
+                            "Danach pausiert die Musik und der Mond erscheint bis Mitternacht."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { actions.grantExtraTime(15) }) { Text("+15 min für heute") }
+                    OutlinedButton(onClick = actions::resetDailyUsage) { Text("Heute zurücksetzen") }
+                }
             }
 
             Section("Nachtsperre") { NightLockEditor(s, actions) }

@@ -269,6 +269,9 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
 - Maximale Lautstärke in % (wird per `AudioManager` laufend durchgesetzt, auch bei Hardware-Tasten)
 - Schlaf-Timer (Wiedergabe stoppt X Minuten nach dem Start; erneutes Tippen verlängert nicht)
+- **Tageslimit** (Standard 90 min, wählbar Aus/30/60/90/120/180): gezählt wird nur echte Wiedergabe;
+  ist das Limit erreicht, pausiert die Musik und der Mond erscheint bis Mitternacht.
+  „+15 min für heute" und „Heute zurücksetzen" für Ausnahmen. Übersteht Neustarts.
 - Nachtsperre: Zeitfenster (auch über Mitternacht), in dem ein dunkler Sternenhimmel erscheint und
   die Musik pausiert
 - Spotify neu autorisieren / neu verbinden, PIN ändern

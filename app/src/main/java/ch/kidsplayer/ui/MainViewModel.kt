@@ -97,16 +97,18 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _pullRefreshing = MutableStateFlow(false)
     val pullRefreshing: StateFlow<Boolean> = _pullRefreshing.asStateFlow()
-    val nightActive: StateFlow<Boolean> = c.parentalControls.nightActive
+    /** Mond über der Kinder-Oberfläche: Nachtsperre oder Tageslimit erreicht. */
+    val nightActive: StateFlow<Boolean> = combine(c.parentalControls.nightActive, c.parentalControls.timeUp) { n, t -> n || t }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val kioskStatus = c.kiosk.status
 
     val parentState: StateFlow<ParentUiState?> = combine(
         settings, c.configRepository.state, player,
-        combine(kioskStatus, c.parentalControls.sleepRemainingMin, ::Pair),
+        combine(kioskStatus, c.parentalControls.sleepRemainingMin, c.parentalControls.usedTodayMin, ::Triple),
         _parentMessage,
-    ) { s, cfg, p, (kiosk, sleep), msg ->
-        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg) }
+    ) { s, cfg, p, (kiosk, sleep, used), msg ->
+        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg, usedTodayMin = used) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -275,6 +277,14 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     override fun setSleepTimer(minutes: Int) {
         viewModelScope.launch { c.settings.setSleepTimer(minutes) }
     }
+
+    override fun setDailyLimit(minutes: Int) {
+        viewModelScope.launch { c.settings.setDailyLimit(minutes) }
+    }
+
+    override fun grantExtraTime(minutes: Int) = c.parentalControls.grantExtra(minutes)
+
+    override fun resetDailyUsage() = c.parentalControls.resetToday()
 
     override fun setNightLock(enabled: Boolean, start: Int, end: Int) {
         viewModelScope.launch { c.settings.setNightLock(enabled, start, end) }

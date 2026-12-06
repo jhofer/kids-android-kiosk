@@ -61,6 +61,7 @@ class AppContainer(val app: Application) {
         settings = settings.settings,
         player = musicPlayer,
         volume = VolumeEnforcer(app),
+        usageStore = settings,
     )
 }
 
