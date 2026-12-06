@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -27,9 +28,16 @@ class MainViewModel(private val c: AppContainer) : ViewModel() {
     private val _screen = MutableStateFlow<Screen>(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
-    val tiles: StateFlow<List<Tile>> = MutableStateFlow(FAKE_ITEMS)
-        .map { items -> items.map { Tile(it, it.coverUrl) } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val tiles: StateFlow<List<Tile>> = combine(c.configRepository.state, c.coverCache.version) { cfg, _ ->
+        cfg.items.map { Tile(it, c.coverCache.modelFor(it.coverUrl)) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            c.configRepository.loadLocal()
+            c.configRepository.refresh(c.settings.current().configUrl)
+        }
+    }
 
     val player: StateFlow<PlayerUiState> = c.musicPlayer.state
 
@@ -47,13 +55,5 @@ class MainViewModel(private val c: AppContainer) : ViewModel() {
         fun factory(c: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer { MainViewModel(c) }
         }
-
-        private val FAKE_ITEMS = listOf(
-            ContentItem("a", "Gute Nacht Lieder", "spotify:playlist:fake1", null, "#FFC86B"),
-            ContentItem("b", "Tierlieder", "spotify:album:fake2", null, "#8FD9B6"),
-            ContentItem("c", "Hörspiel", "spotify:album:fake3", null, "#8EC5FF"),
-            ContentItem("d", "Tanzen", "spotify:playlist:fake4", null, "#FFA38F"),
-            ContentItem("e", "Kinderlieder", "spotify:track:fake5", null, "#B9A7F2"),
-        )
     }
 }

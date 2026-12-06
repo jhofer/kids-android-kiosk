@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "beispiel-1",
+      "title": "Beispiel: Kinderlieder",
+      "spotifyUri": "spotify:playlist:ErsetzeMitPlaylistId01",
+      "coverUrl": null,
+      "color": "#FFC86B"
+    },
+    {
+      "id": "beispiel-2",
+      "title": "Beispiel: Gute-Nacht",
+      "spotifyUri": "spotify:playlist:ErsetzeMitPlaylistId02",
+      "coverUrl": null,
+      "color": "#B9A7F2"
+    }
+  ]
+}
