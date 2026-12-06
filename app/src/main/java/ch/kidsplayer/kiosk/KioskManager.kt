@@ -110,6 +110,11 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
         refreshStatus()
     }
 
+    /** Bildschirm sofort ausschalten (wie Ein/Aus-Taste). Ohne Displaysperre geht kein Code verloren. */
+    fun lockScreenNow(): Boolean = runCatching { dpm.lockNow(); true }
+        .onFailure { Log.w(TAG, "lockNow nicht erlaubt", it) }
+        .getOrDefault(false)
+
     fun resume(activity: Activity) {
         maintenance = false
         enterIfPossible(activity)

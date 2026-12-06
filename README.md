@@ -269,6 +269,11 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - Config-URL setzen, Inhalte neu laden, Lade-Status/Fehler sehen
 - Maximale Lautstärke in % (wird per `AudioManager` laufend durchgesetzt, auch bei Hardware-Tasten)
 - Schlaf-Timer (Wiedergabe stoppt X Minuten nach dem Start; erneutes Tippen verlängert nicht)
+- **Fokus-Modus** (gegen Zapping, Standard an): Läuft dasselbe Lied 10 s, schaltet KidsPlayer den
+  Bildschirm aus (`lockNow`, Device Owner). Wird er wieder eingeschaltet, ist er schwarz, reagiert
+  nicht und geht nach 5 s wieder aus – bis das Lied zu Ende ist. Wird 60 s lang gezappt, ohne dass
+  ein Lied gewählt wird: Musik aus, Bildschirm aus, 5 min gesperrt. Die Eltern-Ecke funktioniert
+  auch auf dem schwarzen Bildschirm; im Elternbereich „Sperre jetzt aufheben" oder ganz ausschalten.
 - **Tageslimit** (Standard 90 min, wählbar Aus/30/60/90/120/180): gezählt wird nur echte Wiedergabe;
   ist das Limit erreicht, pausiert die Musik und der Mond erscheint bis Mitternacht.
   „+15 min für heute" und „Heute zurücksetzen" für Ausnahmen. Übersteht Neustarts.
@@ -301,5 +306,8 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
 - **Bluetooth verbinden** nutzt die versteckte Methode `BluetoothA2dp.connect()` per Reflection
   (Android bietet dafür keine öffentliche API). Auf Android 10 erlaubt; ob es auf Android 11+ noch
   geht, ist ungeprüft. Das Verbinden selbst wurde auf dem P30 Pro noch nicht getestet (TODO).
+- **Fokus-Modus** auf dem P30 Pro ungetestet (TODO): ob `lockNow` mit dem nachträglich ergänzten
+  `force-lock` klappt, ohne Device Owner neu zu setzen. Falls nicht: schwarzer Bildschirm mit
+  minimaler Helligkeit, das System schaltet nach dem normalen Timeout ab.
 - Auf dem Gerät nicht getestet (kein Emulator in der Build-Umgebung): Kiosk-Richtlinien,
   Lautstärkebegrenzung bei verschiedenen Herstellern, Spotify-Verbindung.

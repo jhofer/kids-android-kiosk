@@ -185,6 +185,8 @@ class SpotifyConnector(
                 artist = track?.artist?.name,
                 trackUri = track?.uri,
                 albumUri = track?.album?.uri,
+                positionMs = ps.playbackPosition,
+                positionAtMs = android.os.SystemClock.elapsedRealtime(),
                 isPaused = ps.isPaused,
                 repeatOne = ps.playbackOptions?.repeatMode == Repeat.ONE,
             )

@@ -64,6 +64,8 @@ interface ParentActions {
     fun setMaxVolume(percent: Int)
     fun setSleepTimer(minutes: Int)
     fun setDailyLimit(minutes: Int)
+    fun setFocusMode(enabled: Boolean)
+    fun releaseFocusLock()
     fun grantExtraTime(minutes: Int)
     fun resetDailyUsage()
     fun setNightLock(enabled: Boolean, start: Int, end: Int)
@@ -163,6 +165,20 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                         (state.sleepRemainingMin?.let { " Noch ca. $it min." } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+
+            Section("Fokus-Modus (gegen Zapping)") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Aktiv", Modifier.weight(1f))
+                    Switch(checked = s.focusMode, onCheckedChange = actions::setFocusMode)
+                }
+                Text(
+                    "Läuft dasselbe Lied 10 s, geht der Bildschirm aus und bleibt schwarz, bis das Lied zu Ende ist. " +
+                        "Wird 60 s lang gezappt, stoppt die Musik und alles ist 5 min gesperrt. " +
+                        "Eltern-Ecke funktioniert auch auf dem schwarzen Bildschirm.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(onClick = actions::releaseFocusLock) { Text("Sperre jetzt aufheben") }
             }
 
             Section("Tageslimit (Hörzeit pro Tag)") {

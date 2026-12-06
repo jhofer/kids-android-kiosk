@@ -1,0 +1,135 @@
+package ch.kidsplayer.kiosk
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.content.ContextCompat
+import ch.kidsplayer.player.ConnectionStatus
+import ch.kidsplayer.player.FocusGuard
+import ch.kidsplayer.player.FocusState
+import ch.kidsplayer.player.MusicPlayer
+import ch.kidsplayer.player.PlaybackSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Setzt [FocusGuard] durch: Lied gewählt → Bildschirm aus, bis es zu Ende ist;
+ * zu lange gezappt → Musik aus, Bildschirm aus, 5 min gesperrt.
+ * Wird der Bildschirm in dieser Zeit eingeschaltet, zeigt die App nur Schwarz und schaltet ihn
+ * nach [RELOCK_MS] wieder aus (Zeit genug für die versteckte Eltern-Ecke).
+ */
+class FocusController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val player: MusicPlayer,
+    private val kiosk: KioskManager,
+    private val enabled: Flow<Boolean>,
+) {
+    private val guard = FocusGuard()
+    private var isEnabled = true
+    private var relockJob: Job? = null
+
+    private val _state = MutableStateFlow<FocusState>(FocusState.Free)
+    val state: StateFlow<FocusState> = _state.asStateFlow()
+
+    /** Elternbereich/PIN offen: nichts sperren, Eingaben zählen nicht. */
+    @Volatile var parentsActive: Boolean = false
+        set(value) {
+            field = value
+            if (!value) scheduleRelock()
+        }
+
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON) scheduleRelock()
+        }
+    }
+
+    fun start() {
+        ContextCompat.registerReceiver(
+            context, screenOnReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        scope.launch {
+            enabled.collect { on ->
+                isEnabled = on
+                if (!on) release()
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                tick()
+                delay(1_000)
+            }
+        }
+    }
+
+    fun onKidAction() {
+        if (isEnabled && !parentsActive) guard.onKidAction(SystemClock.elapsedRealtime())
+    }
+
+    /** Darf das Kind gerade etwas starten? (Nicht während der Zapping-Sperre.) */
+    fun playbackAllowed(): Boolean = _state.value !is FocusState.Penalty
+
+    /** Eltern: Sperre aufheben. */
+    fun release() {
+        guard.release()
+        relockJob?.cancel()
+        _state.value = FocusState.Free
+    }
+
+    private fun tick() {
+        if (!isEnabled || parentsActive) return
+        val ps = player.state.value
+        val snap = PlaybackSnapshot(
+            trackUri = ps.trackUri,
+            playing = ps.connection == ConnectionStatus.CONNECTED && !ps.isPaused,
+            positionMs = ps.positionMs,
+            positionAtMs = ps.positionAtMs,
+        )
+        val before = _state.value
+        val now = guard.update(SystemClock.elapsedRealtime(), snap)
+        if (now == before) return
+        _state.value = now
+        Log.i(TAG, "Fokus: $before → $now")
+        when (now) {
+            is FocusState.Chosen -> screenOff()
+            is FocusState.Penalty -> {
+                player.pause()
+                screenOff()
+            }
+            FocusState.Free -> relockJob?.cancel()
+        }
+    }
+
+    /** Bildschirm wieder an, obwohl gesperrt → nach kurzer Zeit erneut aus. */
+    private fun scheduleRelock() {
+        relockJob?.cancel()
+        if (_state.value == FocusState.Free) return
+        relockJob = scope.launch {
+            delay(RELOCK_MS)
+            if (_state.value != FocusState.Free && !parentsActive) screenOff()
+        }
+    }
+
+    private fun screenOff() {
+        if (parentsActive) return
+        // Ohne Device Owner bleibt nur der schwarze Bildschirm; das System schaltet dann selbst ab.
+        if (!kiosk.lockScreenNow()) Log.w(TAG, "Bildschirm konnte nicht ausgeschaltet werden")
+    }
+
+    private companion object {
+        const val TAG = "FocusController"
+        /** Zeit bis zum erneuten Ausschalten – länger als die 3 s der Eltern-Ecke. */
+        const val RELOCK_MS = 5_000L
+    }
+}

@@ -19,6 +19,9 @@ data class PlayerUiState(
     val artist: String? = null,
     val trackUri: String? = null,
     val albumUri: String? = null,
+    /** Wiedergabeposition laut letztem Spotify-Ereignis und dessen Zeitpunkt (elapsedRealtime). */
+    val positionMs: Long = 0,
+    val positionAtMs: Long = 0,
     val isPaused: Boolean = true,
     val cover: Bitmap? = null,
     /** Aktuelles Lied läuft in Dauerschleife. */

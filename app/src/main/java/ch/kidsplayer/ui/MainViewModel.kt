@@ -14,6 +14,7 @@ import ch.kidsplayer.data.PinHasher
 import ch.kidsplayer.data.Settings
 import ch.kidsplayer.player.PlayerUiState
 import ch.kidsplayer.player.BtState
+import ch.kidsplayer.player.FocusState
 import ch.kidsplayer.player.TrackPosition
 import ch.kidsplayer.player.SpotifyAuth
 import ch.kidsplayer.ui.home.Tile
@@ -81,6 +82,9 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     val player: StateFlow<PlayerUiState> = c.musicPlayer.state
 
+    /** Fokus-Modus: Lied gewählt oder Zapping-Sperre → Kinder sehen nur Schwarz. */
+    val focusState: StateFlow<FocusState> = c.focus.state
+
     /** "3/22": Position des laufenden Titels, nur wenn ein Album gewählt wurde. */
     val trackPosition: StateFlow<TrackPosition?> = combine(_screen, player) { s, p ->
         val item = (s as? Screen.Player)?.item
@@ -120,6 +124,10 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
             c.configRepository.refresh(s.configUrl)
         }
         viewModelScope.launch {
+            // Im Elternbereich/PIN nichts sperren und Eingaben nicht als Zapping zählen.
+            _screen.collect { s -> c.focus.parentsActive = s !is Screen.Home && s !is Screen.Player }
+        }
+        viewModelScope.launch {
             // Bei Beginn der Nachtsperre zurück zur Übersicht (Schlafbildschirm liegt darüber).
             nightActive.collect { night -> if (night && _screen.value is Screen.Player) _screen.value = Screen.Home }
         }
@@ -128,15 +136,17 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     // --- Kinder ------------------------------------------------------------------------------
 
     fun onTileClick(item: ContentItem) {
-        if (!c.parentalControls.playbackAllowed()) return
+        c.focus.onKidAction()
+        if (!c.parentalControls.playbackAllowed() || !c.focus.playbackAllowed()) return
         c.parentalControls.onPlaybackRequested()
         c.musicPlayer.play(item.spotifyUri)
         _screen.value = Screen.Player(item)
     }
 
     fun togglePause() {
+        c.focus.onKidAction()
         if (player.value.isPaused) {
-            if (!c.parentalControls.playbackAllowed()) return
+            if (!c.parentalControls.playbackAllowed() || !c.focus.playbackAllowed()) return
             c.parentalControls.onPlaybackRequested()
         }
         c.musicPlayer.togglePause()
@@ -155,8 +165,15 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         }
     }
 
-    fun next() = c.musicPlayer.next()
-    fun previous() = c.musicPlayer.previous()
+    fun next() {
+        c.focus.onKidAction()
+        c.musicPlayer.next()
+    }
+
+    fun previous() {
+        c.focus.onKidAction()
+        c.musicPlayer.previous()
+    }
     fun toggleRepeat() = c.musicPlayer.setRepeatOne(!player.value.repeatOne)
 
     // --- Bluetooth (Kinder, ohne PIN) ---------------------------------------------------------
@@ -277,6 +294,12 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     override fun setSleepTimer(minutes: Int) {
         viewModelScope.launch { c.settings.setSleepTimer(minutes) }
     }
+
+    override fun setFocusMode(enabled: Boolean) {
+        viewModelScope.launch { c.settings.setFocusMode(enabled) }
+    }
+
+    override fun releaseFocusLock() = c.focus.release()
 
     override fun setDailyLimit(minutes: Int) {
         viewModelScope.launch { c.settings.setDailyLimit(minutes) }

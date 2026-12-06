@@ -28,6 +28,8 @@ data class Settings(
     val nightEndMinutes: Int = 6 * 60 + 30,
     /** Maximale Hörzeit pro Tag in Minuten (0 = kein Limit). */
     val dailyLimitMinutes: Int = 90,
+    /** Fokus-Modus: Lied gewählt → Bildschirm aus; Zapping → 5 min Sperre. */
+    val focusMode: Boolean = true,
 ) {
     val hasPin: Boolean get() = !pinHash.isNullOrEmpty()
 }
@@ -43,6 +45,7 @@ class SettingsStore(private val context: Context, private val defaultConfigUrl: 
         val NIGHT_START = intPreferencesKey("night_start")
         val NIGHT_END = intPreferencesKey("night_end")
         val DAILY_LIMIT = intPreferencesKey("daily_limit_minutes")
+        val FOCUS_MODE = booleanPreferencesKey("focus_mode")
         val USAGE_DATE = stringPreferencesKey("usage_date")
         val USAGE_MS = longPreferencesKey("usage_ms")
         val USAGE_EXTRA = longPreferencesKey("usage_extra_ms")
@@ -59,6 +62,7 @@ class SettingsStore(private val context: Context, private val defaultConfigUrl: 
             nightStartMinutes = p[Keys.NIGHT_START] ?: d.nightStartMinutes,
             nightEndMinutes = p[Keys.NIGHT_END] ?: d.nightEndMinutes,
             dailyLimitMinutes = p[Keys.DAILY_LIMIT] ?: d.dailyLimitMinutes,
+            focusMode = p[Keys.FOCUS_MODE] ?: d.focusMode,
         )
     }
 
@@ -68,6 +72,7 @@ class SettingsStore(private val context: Context, private val defaultConfigUrl: 
     suspend fun setPinHash(hash: String) = context.dataStore.edit { it[Keys.PIN_HASH] = hash }
     suspend fun setMaxVolume(percent: Int) = context.dataStore.edit { it[Keys.MAX_VOLUME] = percent.coerceIn(0, 100) }
     suspend fun setSleepTimer(minutes: Int) = context.dataStore.edit { it[Keys.SLEEP_TIMER] = minutes.coerceAtLeast(0) }
+    suspend fun setFocusMode(enabled: Boolean) = context.dataStore.edit { it[Keys.FOCUS_MODE] = enabled }
     suspend fun setDailyLimit(minutes: Int) = context.dataStore.edit { it[Keys.DAILY_LIMIT] = minutes.coerceAtLeast(0) }
 
     override suspend fun loadUsage(): DailyUsage = context.dataStore.data.first().let { p ->

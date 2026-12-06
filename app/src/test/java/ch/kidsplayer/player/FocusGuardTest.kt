@@ -1,0 +1,91 @@
+package ch.kidsplayer.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FocusGuardTest {
+    private fun playing(uri: String, pos: Long = 0, at: Long = 0) = PlaybackSnapshot(uri, true, pos, at)
+
+    /** Simuliert Sekundentakt von [from] bis [to] (inklusive). */
+    private fun FocusGuard.run(from: Long, to: Long, snap: (Long) -> PlaybackSnapshot): FocusState {
+        var t = from
+        var s: FocusState = state
+        while (t <= to) { s = update(t, snap(t)); t += 1_000 }
+        return s
+    }
+
+    @Test
+    fun `same song for 10 s is chosen`() {
+        val g = FocusGuard()
+        assertEquals(FocusState.Free, g.run(0, 9_000) { playing("a") })
+        assertEquals(FocusState.Chosen("a"), g.update(10_000, playing("a")))
+    }
+
+    @Test
+    fun `chosen ends when the next song starts, then a new choice after 10 s`() {
+        val g = FocusGuard()
+        g.run(0, 10_000) { playing("a") }
+        assertEquals(FocusState.Free, g.update(200_000, playing("b", 0, 200_000)))
+        assertEquals(FocusState.Chosen("b"), g.run(201_000, 210_000) { playing("b", 0, 200_000) })
+    }
+
+    @Test
+    fun `repeat of the same song counts as song end`() {
+        val g = FocusGuard()
+        g.run(0, 10_000) { playing("a", 0, 0) }
+        g.update(150_000, playing("a", 0, 0)) // läuft, Schätzung 150 s
+        assertEquals(FocusState.Free, g.update(151_000, playing("a", 0, 151_000))) // neu gestartet
+    }
+
+    @Test
+    fun `stopping or pausing for 3 s ends the song`() {
+        val g = FocusGuard()
+        g.run(0, 10_000) { playing("a") }
+        g.update(11_000, PlaybackSnapshot("a", false))
+        assertTrue(g.update(13_000, PlaybackSnapshot("a", false)) is FocusState.Chosen)
+        assertEquals(FocusState.Free, g.update(14_000, PlaybackSnapshot("a", false)))
+    }
+
+    @Test
+    fun `zapping for 60 s leads to a 5 minute penalty`() {
+        val g = FocusGuard()
+        var t = 0L
+        var uri = 0
+        while (t < 60_000) {
+            if (t % 5_000 == 0L) { g.onKidAction(t); uri++ } // alle 5 s etwas Neues
+            g.update(t, playing("t$uri"))
+            t += 1_000
+        }
+        val s = g.update(60_000, playing("t$uri"))
+        assertEquals(FocusState.Penalty(360_000), s)
+        assertTrue(g.update(359_000, PlaybackSnapshot(null, false)) is FocusState.Penalty)
+        assertEquals(FocusState.Free, g.update(360_000, PlaybackSnapshot(null, false)))
+    }
+
+    @Test
+    fun `a few quick changes and then listening is fine`() {
+        val g = FocusGuard()
+        g.onKidAction(0); g.update(0, playing("a"))
+        g.onKidAction(3_000); g.update(3_000, playing("b"))
+        assertEquals(FocusState.Chosen("b"), g.run(4_000, 13_000) { playing("b") })
+    }
+
+    @Test
+    fun `long break between taps starts a new zapping phase`() {
+        val g = FocusGuard()
+        g.onKidAction(0)
+        g.update(0, PlaybackSnapshot(null, false))
+        g.update(40_000, PlaybackSnapshot(null, false)) // 40 s nichts angetippt
+        g.onKidAction(50_000)
+        assertEquals(FocusState.Free, g.update(70_000, PlaybackSnapshot(null, false)))
+    }
+
+    @Test
+    fun `parents can release`() {
+        val g = FocusGuard()
+        g.run(0, 10_000) { playing("a") }
+        g.release()
+        assertEquals(FocusState.Free, g.state)
+    }
+}

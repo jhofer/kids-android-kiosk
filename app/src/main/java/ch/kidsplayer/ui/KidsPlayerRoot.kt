@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.kidsplayer.player.FocusState
+import ch.kidsplayer.ui.common.Blackout
 import ch.kidsplayer.ui.common.BluetoothButton
 import ch.kidsplayer.ui.common.BluetoothPicker
 import ch.kidsplayer.ui.common.HiddenParentCorner
@@ -40,6 +42,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val bt by vm.bluetooth.collectAsStateWithLifecycle()
     val pullRefreshing by vm.pullRefreshing.collectAsStateWithLifecycle()
     val trackPosition by vm.trackPosition.collectAsStateWithLifecycle()
+    val focus by vm.focusState.collectAsStateWithLifecycle()
     var showBtPicker by rememberSaveable { mutableStateOf(false) }
 
     val kidsScreen = screen is Screen.Home || screen is Screen.Player
@@ -107,6 +110,9 @@ fun KidsPlayerRoot(vm: MainViewModel) {
             AnimatedVisibility(night && kidsScreen, enter = fadeIn(), exit = fadeOut()) {
                 NightScreen()
             }
+
+            // Fokus-Modus: Lied gewählt / Zapping-Sperre → nur Schwarz, alle Taps werden geschluckt.
+            if (focus != FocusState.Free && kidsScreen) Blackout()
 
             // Versteckter Zugang: 3 s auf die obere linke Ecke drücken – auch auf dem Schlafbildschirm.
             if (kidsScreen) HiddenParentCorner(onUnlockRequest = vm::requestParents)
