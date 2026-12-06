@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,10 @@ data class ParentUiState(
     val usedTodayMin: Int = 0,
     /** Client-ID der Spotify-App (Developer Dashboard). */
     val spotifyClientId: String = "",
+    /** Nachtsperre gerade aktiv (Kinder sehen den Mond). */
+    val nightLockActive: Boolean = false,
+    /** Tageslimit erreicht (Kinder sehen die Sanduhr). */
+    val timeUp: Boolean = false,
 )
 
 interface ParentActions {
@@ -100,6 +105,7 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                 Button(onClick = actions::closeParents) { Text("Fertig") }
             }
             state.message?.let { Text(it, color = MaterialTheme.colorScheme.tertiary) }
+            LockNotice(state, actions)
 
             Section("Spotify") {
                 val p = state.player
@@ -226,7 +232,7 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                         "Kein Limit. Heute gehört: ${state.usedTodayMin} min."
                     } else {
                         "Heute gehört: ${state.usedTodayMin} von ${s.dailyLimitMinutes} min. " +
-                            "Danach pausiert die Musik und der Mond erscheint bis Mitternacht."
+                            "Danach pausiert die Musik und eine Sanduhr erscheint bis Mitternacht."
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -341,6 +347,36 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             HorizontalDivider()
             content()
+        }
+    }
+}
+
+/** Erklärt, warum die Kinder gerade gesperrt sind, und bietet den passenden Ausweg an. */
+@Composable
+private fun LockNotice(state: ParentUiState, actions: ParentActions) {
+    if (!state.nightLockActive && !state.timeUp) return
+    val s = state.settings
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.nightLockActive) {
+                Text(
+                    "Nachtsperre aktiv bis ${NightWindow.format(s.nightEndMinutes)} – die Kinder sehen den Mond. " +
+                        "Ausschalten unten unter „Nachtsperre“.",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+            if (state.timeUp) {
+                Text(
+                    "Tageslimit erreicht (${state.usedTodayMin} von ${s.dailyLimitMinutes} min) – " +
+                        "die Kinder sehen die Sanduhr bis Mitternacht.",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { actions.grantExtraTime(15) }) { Text("+15 min für heute") }
+                    OutlinedButton(onClick = actions::resetDailyUsage) { Text("Heute zurücksetzen") }
+                    OutlinedButton(onClick = { actions.setDailyLimit(0) }) { Text("Limit aus") }
+                }
+            }
         }
     }
 }

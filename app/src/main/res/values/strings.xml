@@ -10,6 +10,7 @@
     <string name="cd_repeat_off">Lied wiederholen: aus</string>
     <string name="cd_music_sleeping">Musik schläft gerade</string>
     <string name="cd_night">Schlafenszeit</string>
+    <string name="cd_time_up">Hörzeit für heute aufgebraucht</string>
     <string name="admin_description">Sperrt das Gerät im Kiosk-Modus, sodass nur KidsPlayer und Spotify laufen.</string>
     <string name="cd_bluetooth">Kopfhörer oder Lautsprecher wählen</string>
     <string name="cd_close">Schliessen</string>

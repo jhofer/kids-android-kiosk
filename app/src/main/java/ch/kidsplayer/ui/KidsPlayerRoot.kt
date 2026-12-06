@@ -38,6 +38,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
     val tiles by vm.tiles.collectAsStateWithLifecycle()
     val player by vm.player.collectAsStateWithLifecycle()
     val night by vm.nightActive.collectAsStateWithLifecycle()
+    val onlyTimeUp by vm.onlyTimeUp.collectAsStateWithLifecycle()
     val pinMessage by vm.pinMessage.collectAsStateWithLifecycle()
     val pinBusy by vm.pinBusy.collectAsStateWithLifecycle()
     val parentState by vm.parentState.collectAsStateWithLifecycle()
@@ -110,9 +111,9 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                 )
             }
 
-            // Nachtsperre liegt über der Kinder-Oberfläche (nicht über PIN/Elternbereich).
+            // Nachtsperre/Tageslimit liegt über der Kinder-Oberfläche (nicht über PIN/Elternbereich).
             AnimatedVisibility(night && kidsScreen, enter = fadeIn(), exit = fadeOut()) {
-                NightScreen()
+                NightScreen(timeUp = onlyTimeUp)
             }
 
             // Fokus-Modus: Balken am Rand zeigen, wann die automatische Sperre kommt.

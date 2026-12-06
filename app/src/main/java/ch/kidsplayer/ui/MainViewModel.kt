@@ -107,15 +107,25 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     /** Mond über der Kinder-Oberfläche: Nachtsperre oder Tageslimit erreicht. */
     val nightActive: StateFlow<Boolean> = combine(c.parentalControls.nightActive, c.parentalControls.timeUp) { n, t -> n || t }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Nur das Tageslimit sperrt (keine Nachtsperre): Sanduhr statt Mond. */
+    val onlyTimeUp: StateFlow<Boolean> = combine(c.parentalControls.nightActive, c.parentalControls.timeUp) { n, t -> t && !n }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val kioskStatus = c.kiosk.status
 
     val parentState: StateFlow<ParentUiState?> = combine(
         settings, c.configRepository.state, player,
         combine(kioskStatus, c.parentalControls.sleepRemainingMin, c.parentalControls.usedTodayMin, ::Triple),
-        combine(_parentMessage, c.spotifyClientId.value, ::Pair),
-    ) { s, cfg, p, (kiosk, sleep, used), (msg, clientId) ->
-        s?.let { ParentUiState(it, cfg, p, kiosk, sleep, msg, usedTodayMin = used, spotifyClientId = clientId) }
+        combine(_parentMessage, c.spotifyClientId.value, c.parentalControls.nightActive, c.parentalControls.timeUp) { m, id, n, t ->
+            ParentExtras(m, id, n, t)
+        },
+    ) { s, cfg, p, (kiosk, sleep, used), x ->
+        s?.let {
+            ParentUiState(
+                it, cfg, p, kiosk, sleep, x.message, usedTodayMin = used, spotifyClientId = x.clientId,
+                nightLockActive = x.night, timeUp = x.timeUp,
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
@@ -407,3 +417,5 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         }
     }
 }
+
+private data class ParentExtras(val message: String?, val clientId: String, val night: Boolean, val timeUp: Boolean)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,9 +30,12 @@ import ch.kidsplayer.ui.theme.NightSky
 import ch.kidsplayer.ui.theme.Sun
 import kotlin.random.Random
 
-/** Dunkler Schlafbildschirm während der Nachtsperre: Mond + sanft funkelnde Sterne, keine Bedienung. */
+/**
+ * Dunkler Schlafbildschirm: Mond + sanft funkelnde Sterne, keine Bedienung. [timeUp]: gesperrt wegen
+ * Tageslimit (nicht Nachtsperre) – Sanduhr statt Mond, damit Eltern den Grund erkennen.
+ */
 @Composable
-fun NightScreen() {
+fun NightScreen(timeUp: Boolean = false) {
     val stars = remember {
         val r = Random(42)
         List(28) { Triple(r.nextFloat(), r.nextFloat(), 1.5f + r.nextFloat() * 2.5f) }
@@ -54,7 +58,8 @@ fun NightScreen() {
             }
         }
         Icon(
-            Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.cd_night),
+            if (timeUp) Icons.Rounded.HourglassBottom else Icons.Rounded.Bedtime,
+            contentDescription = stringResource(if (timeUp) R.string.cd_time_up else R.string.cd_night),
             tint = Sun, modifier = Modifier.size(160.dp).alpha(0.6f),
         )
     }

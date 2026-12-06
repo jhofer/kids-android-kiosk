@@ -390,7 +390,8 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   TODO(Gerät): Android 9+ liefert Hintergrund-Apps keine Sensordaten – prüfen, ob es bei
   ausgeschaltetem Bildschirm (Fokus-Modus) funktioniert.
 - **Tageslimit** (Standard 90 min, wählbar Aus/30/60/90/120/180): gezählt wird nur echte Wiedergabe;
-  ist das Limit erreicht, pausiert die Musik und der Mond erscheint bis Mitternacht.
+  ist das Limit erreicht, pausiert die Musik und eine Sanduhr am Sternenhimmel erscheint bis
+  Mitternacht (Nachtsperre: Mond). Der Elternbereich zeigt oben, welche Sperre gerade greift.
   „+15 min für heute" und „Heute zurücksetzen" für Ausnahmen. Übersteht Neustarts.
 - Nachtsperre: Zeitfenster (auch über Mitternacht), in dem ein dunkler Sternenhimmel erscheint und
   die Musik pausiert
