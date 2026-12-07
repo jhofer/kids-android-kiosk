@@ -16,6 +16,14 @@ ausschliesslich KidsPlayer (und Spotify im Hintergrund).
 
 > KidsPlayer ist ein privates Hobbyprojekt und nicht mit Spotify verbunden.
 
+<p align="center">
+  <img src="docs/anleitung/01-uebersicht.png" width="200" alt="Übersicht">
+  <img src="docs/anleitung/05-fokus-einstellungen.png" width="200" alt="Elternbereich">
+  <img src="docs/anleitung/07-tageslimit-sanduhr.png" width="200" alt="Tageslimit">
+</p>
+
+**→ [Anleitung mit Screenshots](#anleitung)** · [Wie funktioniert die Bildschirmsperre?](#wie-funktioniert-die-bildschirmsperre)
+
 ## Schnellstart
 
 Wer nicht selbst bauen will:
@@ -37,6 +45,107 @@ Wer nicht selbst bauen will:
 5. Auf dem Handy: PIN festlegen → Elternbereich → **Client-ID** eintragen → **Spotify neu
    autorisieren** → Config-URL eintragen.
 6. Kiosk aktivieren: `./scripts/install-kiosk.sh --device-owner` (bzw. `-DeviceOwner`).
+
+## Anleitung
+
+So sieht KidsPlayer im Alltag aus. Die Screenshots stammen vom Emulator: Ohne Spotify zeigen die
+Kacheln dort nur Platzhalter, auf dem Handy sind es die Album-Cover. Sanduhr und Mond sind vom
+echten Gerät.
+
+### Für die Kinder
+
+<img src="docs/anleitung/01-uebersicht.png" width="240" align="right" alt="Übersicht mit Kacheln">
+
+- **Kachel antippen**, dann startet das Album bzw. die Playlist von vorn, und der Player mit
+  grossen Knöpfen öffnet sich: Pause/Weiter, vor, zurück, Lied wiederholen, zurück zur Übersicht.
+- **Ist ein Album zu Ende**, startet automatisch die nächste Kachel. Spotify spielt keine fremden
+  „ähnlichen“ Lieder.
+- **Bluetooth-Knopf** oben rechts: Die Kinder wählen selbst einen gekoppelten Kopfhörer oder
+  Lautsprecher, oder wieder den Handy-Lautsprecher.
+- **Nach unten ziehen** lädt die Kacheln neu.
+- Es gibt keinen Text, keine Suche und keine Werbung. Probleme (z. B. Spotify nicht verbunden)
+  erscheinen als schlafender Mond, nie als Fehlermeldung.
+
+Hoch- und Querformat funktionieren beide:
+
+<img src="docs/anleitung/02-uebersicht-quer.png" width="520" alt="Übersicht im Querformat">
+<br clear="right">
+
+### Für die Eltern
+
+<img src="docs/anleitung/03-pin.png" width="200" align="right" alt="PIN-Eingabe">
+
+**Elternbereich öffnen:** Die **obere linke Ecke 3 Sekunden gedrückt halten**, dann die Eltern-PIN
+eingeben. Die Ecke funktioniert überall auf der Kinder-Oberfläche, auch auf dem schwarzen
+Bildschirm, bei Sanduhr und Mond. Kinder sehen dort nichts, was sie antippen könnten.
+
+<br clear="right">
+
+| Oben | Mitte | Unten |
+|:---:|:---:|:---:|
+| <img src="docs/anleitung/04-elternbereich.png" width="230" alt="Elternbereich oben"> | <img src="docs/anleitung/05-fokus-einstellungen.png" width="230" alt="Fokus-Modus, Schütteln, Tageslimit"> | <img src="docs/anleitung/06-nachtsperre-kiosk.png" width="230" alt="Nachtsperre, Bluetooth, Kiosk"> |
+| Spotify (Client-ID, Autorisieren), Inhalte (Config-URL), max. Lautstärke | Fokus-Modus mit Zeiten, Schütteln, Tageslimit | Nachtsperre, Bluetooth koppeln, Kiosk beenden/entfernen, PIN ändern |
+
+Was die Einstellungen bewirken:
+
+| Einstellung | Wirkung |
+|---|---|
+| **Maximale Lautstärke** | Lauter geht nicht, auch nicht mit den Lautstärke-Tasten. |
+| **Schlaf-Timer** | Musik stoppt X Minuten nach dem Start. |
+| **Fokus-Modus** | Bildschirm geht aus, sobald ein Lied gewählt ist; Sperre bei Dauer-Zapping (siehe [unten](#wie-funktioniert-die-bildschirmsperre)). |
+| **Schütteln** | Dreimal kräftig schütteln pausiert die Musik. |
+| **Tageslimit** | Nach X Minuten Hörzeit pro Tag pausiert die Musik, Sanduhr bis Mitternacht. „+15 min für heute“ und „Heute zurücksetzen“ für Ausnahmen. |
+| **Nachtsperre** | Im Zeitfenster (z. B. 19:30 – 06:30) pausiert die Musik, Mond und Sterne. |
+| **Kiosk-Modus** | „Kiosk beenden (Wartung)“ gibt das Handy kurz frei, z. B. für Updates oder WLAN. |
+
+**Gesperrt, und unklar warum?** Ganz oben im Elternbereich steht dann, welche Sperre gerade greift,
+mit dem passenden Knopf zum Aufheben:
+
+| Tageslimit erreicht | Nachtsperre | Hinweis im Elternbereich |
+|:---:|:---:|:---:|
+| <img src="docs/anleitung/07-tageslimit-sanduhr.png" width="200" alt="Sanduhr"> | <img src="docs/anleitung/08-nachtsperre-mond.png" width="360" alt="Mond"> | <img src="docs/anleitung/09-hinweis-gesperrt.png" width="200" alt="Hinweis: Tageslimit erreicht"> |
+
+### Wie funktioniert die Bildschirmsperre?
+
+Der **Fokus-Modus** soll verhindern, dass Kinder am Bildschirm kleben oder endlos zwischen Liedern
+hin- und herspringen. Die Idee: **Wer etwas gewählt hat, hört zu; der Bildschirm wird dann nicht
+mehr gebraucht.**
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Frei: Frei (Kind wählt)
+    Gewaehlt: Lied gewählt (Bildschirm aus)
+    Sperre: Zapping-Sperre (Musik aus, 5 min)
+    Frei --> Gewaehlt: Lied läuft 10 s ohne Wechsel
+    Gewaehlt --> Frei: Lied zu Ende, gewechselt oder pausiert
+    Frei --> Sperre: 1 min lang immer wieder gewechselt
+    Sperre --> Frei: nach 5 min
+```
+
+1. **Lied gewählt → Bildschirm aus.** Tippt das Kind eine Kachel an und das Lied läuft
+   **10 Sekunden** ohne Wechsel, schaltet sich der Bildschirm ab (mit Device Owner sofort, sonst
+   nach wenigen Sekunden Schwarz). Die Musik läuft weiter. Wacht der Bildschirm auf, z. B. per
+   Einschalttaste, bleibt er schwarz, schluckt alle Taps und geht nach 5 s wieder aus.
+2. **Lied zu Ende → frei.** Endet das Lied (oder wird es gewechselt, neu gestartet oder pausiert),
+   ist die Oberfläche wieder bedienbar. Lieder, die danach **von selbst** weiterlaufen (der Rest
+   des Albums), sperren nicht erneut, sonst bliebe ein ganzes Album lang alles schwarz. Erst eine
+   neue Wahl des Kindes sperrt wieder.
+3. **Zapping → Pause.** Tippt das Kind **1 Minute lang** immer wieder etwas anderes an, ohne bei
+   einem Lied zu bleiben, stoppt die Musik und alles ist **5 Minuten** gesperrt. Eine
+   Zapping-Phase endet, wenn 30 s lang nichts angetippt wird.
+
+**Balken am Bildschirmrand** zeigen, was gleich passiert, damit die Sperre nicht überraschend kommt:
+
+| Balken | Bedeutung |
+|---|---|
+| 🟦 links (blau) | füllt sich, solange das gewählte Lied läuft; voll = Bildschirm geht aus |
+| 🟧 rechts (orange) | füllt sich beim Zappen; voll = 5-Minuten-Sperre |
+| 🟪 unten (lila) | verbrauchte Hörzeit vom Tageslimit |
+
+Die 10 s und die 1 min lassen sich im Elternbereich ändern (5 s bis 1 min bzw. 30 s bis 5 min), der
+Fokus-Modus lässt sich ganz abschalten, und „Sperre jetzt aufheben“ beendet eine laufende Sperre.
+Den Elternbereich erreicht man auch auf dem schwarzen Bildschirm über die Ecke oben links.
 
 ## Voraussetzungen
 
@@ -393,6 +502,11 @@ die URL ohne Commit-ID verwenden: `https://gist.githubusercontent.com/<user>/<gi
   ist das Limit erreicht, pausiert die Musik und eine Sanduhr am Sternenhimmel erscheint bis
   Mitternacht (Nachtsperre: Mond). Der Elternbereich zeigt oben, welche Sperre gerade greift.
   „+15 min für heute" und „Heute zurücksetzen" für Ausnahmen. Übersteht Neustarts.
+- **Anderes Gerät mit demselben Spotify-Konto:** War die Kinder-Musik ≥ 30 s pausiert und läuft
+  danach etwas, das KidsPlayer nicht gestartet hat (z. B. Spotify auf dem Eltern-Handy), greift
+  KidsPlayer nicht ein: kein Zurückholen, keine Hörzeit, kein Pausieren. Eine neue Kachel oder
+  Play übernimmt wieder. Gleichzeitig hören geht mit einem Konto trotzdem nicht (Spotify-Regel).
+  TODO(Gerät): Übernahme ohne vorherige Pause prüfen.
 - Nachtsperre: Zeitfenster (auch über Mitternacht), in dem ein dunkler Sternenhimmel erscheint und
   die Musik pausiert
 - Spotify neu autorisieren / neu verbinden, PIN ändern
