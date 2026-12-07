@@ -1,4 +1,4 @@
-Minimal-Stubs der Spotify App Remote API (nur die Teile, die KidsPlayer nutzt).
-Werden **nur** kompiliert, wenn kein `spotify-app-remote-*.aar` im Modulordner liegt.
-Zur Laufzeit schlägt `SpotifyAppRemote.connect` dann immer fehl.
-Signaturen nachempfunden der App Remote SDK 0.8.x – TODO: bei SDK-Update gegen echtes AAR prüfen.
+Minimal stubs of the Spotify App Remote API (only the parts KidsPlayer uses).
+They are compiled **only** if there is no `spotify-app-remote-*.aar` in the module folder.
+At runtime `SpotifyAppRemote.connect` then always fails.
+Signatures modelled on App Remote SDK 0.8.x – TODO: check against the real AAR when updating the SDK.

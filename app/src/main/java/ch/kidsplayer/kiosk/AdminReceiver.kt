@@ -7,26 +7,26 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Device-Admin-Empfänger. Wird per
+ * Device admin receiver. Made Device Owner via
  *   adb shell dpm set-device-owner ch.kidsplayer/.kiosk.AdminReceiver
- * zum Device Owner gemacht – erst dann sind Lock-Task (Kiosk) und Statusleisten-Sperre möglich.
+ * – only then are lock task (kiosk) and status bar blocking possible.
  */
 class AdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
-        Log.i(TAG, "Device Admin aktiviert")
+        Log.i(TAG, "Device admin enabled")
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
-        Log.i(TAG, "Device Admin deaktiviert")
+        Log.i(TAG, "Device admin disabled")
     }
 
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) {
-        Log.i(TAG, "Lock-Task aktiv ($pkg)")
+        Log.i(TAG, "Lock task active ($pkg)")
     }
 
     override fun onLockTaskModeExiting(context: Context, intent: Intent) {
-        Log.i(TAG, "Lock-Task beendet")
+        Log.i(TAG, "Lock task ended")
     }
 
     companion object {

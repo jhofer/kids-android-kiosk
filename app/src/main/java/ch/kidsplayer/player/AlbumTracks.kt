@@ -7,12 +7,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
-/** Position eines Titels im Album, z. B. 3 von 22. */
+/** Position of a track in the album, e.g. 3 of 22. */
 data class TrackPosition(val number: Int, val total: Int) {
     override fun toString() = "$number/$total"
 }
 
-/** Titelliste eines Albums (Web API) – reine Funktionen, ohne Netz testbar. */
+/** Track list of an album (Web API) – pure functions, testable without network. */
 object AlbumTracks {
     data class Entry(val uri: String, val name: String)
     data class Page(val entries: List<Entry>, val next: String?)
@@ -35,8 +35,8 @@ object AlbumTracks {
     }
 
     /**
-     * Sucht den Titel per URI; fällt auf den Namen zurück (Spotify ersetzt Titel je nach Land
-     * manchmal durch eine andere Version mit anderer URI).
+     * Finds the track by URI; falls back to the name (depending on the country, Spotify sometimes
+     * replaces tracks with another version that has a different URI).
      */
     fun positionOf(entries: List<Entry>, trackUri: String?, trackName: String?): TrackPosition? {
         if (entries.isEmpty()) return null
@@ -46,7 +46,7 @@ object AlbumTracks {
     }
 }
 
-/** Lädt Titellisten über die Web API und merkt sie sich (pro App-Lauf). */
+/** Loads track lists via the Web API and caches them (per app run). */
 class AlbumTrackIndex(private val api: SpotifyWebApi) {
     private val cache = HashMap<String, List<AlbumTracks.Entry>>()
 

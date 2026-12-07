@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keine Cloud-Sicherung / Gerätetransfer: PIN-Hash und Einstellungen bleiben auf dem Gerät. -->
+<!-- No cloud backup / device transfer: PIN hash and settings stay on the device. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

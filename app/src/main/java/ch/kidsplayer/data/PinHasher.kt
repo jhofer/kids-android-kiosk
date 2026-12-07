@@ -7,8 +7,8 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /**
- * PIN wird nie im Klartext gespeichert: PBKDF2-HMAC-SHA256 mit zufälligem Salt.
- * Format: "pbkdf2-sha256$<iterationen>$<salt-b64>$<hash-b64>"
+ * The PIN is never stored in plain text: PBKDF2-HMAC-SHA256 with a random salt.
+ * Format: "pbkdf2-sha256$<iterations>$<salt-b64>$<hash-b64>"
  */
 object PinHasher {
     const val MIN_LENGTH = 4
@@ -22,7 +22,7 @@ object PinHasher {
     fun isValidPin(pin: String): Boolean = pin.length in MIN_LENGTH..MAX_LENGTH && pin.all { it in '0'..'9' }
 
     fun hash(pin: String, iterations: Int = DEFAULT_ITERATIONS, salt: ByteArray = newSalt()): String {
-        require(isValidPin(pin)) { "PIN muss $MIN_LENGTH–$MAX_LENGTH Ziffern haben" }
+        require(isValidPin(pin)) { "PIN must have $MIN_LENGTH–$MAX_LENGTH digits" }
         val enc = Base64.getEncoder()
         return listOf(PREFIX, iterations.toString(), enc.encodeToString(salt), enc.encodeToString(derive(pin, salt, iterations)))
             .joinToString("$")
@@ -36,7 +36,7 @@ object PinHasher {
         val dec = Base64.getDecoder()
         val salt = runCatching { dec.decode(parts[2]) }.getOrNull() ?: return false
         val expected = runCatching { dec.decode(parts[3]) }.getOrNull() ?: return false
-        // Konstante Laufzeit beim Vergleich
+        // Constant-time comparison
         return MessageDigest.isEqual(derive(pin, salt, iterations), expected)
     }
 
@@ -53,7 +53,7 @@ object PinHasher {
 }
 
 /**
- * Bremst Ausprobieren: nach [freeAttempts] Fehlversuchen wächst die Sperrzeit (30s, 60s, 120s … max. 15 min).
+ * Slows down guessing: after [freeAttempts] failed attempts the lockout grows (30s, 60s, 120s … max. 15 min).
  */
 class PinAttemptLimiter(
     private val freeAttempts: Int = 5,

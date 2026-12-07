@@ -31,8 +31,8 @@ import ch.kidsplayer.ui.theme.Sun
 import kotlin.random.Random
 
 /**
- * Dunkler Schlafbildschirm: Mond + sanft funkelnde Sterne, keine Bedienung. [timeUp]: gesperrt wegen
- * Tageslimit (nicht Nachtsperre) – Sanduhr statt Mond, damit Eltern den Grund erkennen.
+ * Dark sleep screen: moon + gently twinkling stars, no controls. [timeUp]: locked because of the
+ * daily limit (not the night lock) – hourglass instead of moon so parents can tell the reason.
  */
 @Composable
 fun NightScreen(timeUp: Boolean = false) {
@@ -47,7 +47,7 @@ fun NightScreen(timeUp: Boolean = false) {
         Modifier
             .fillMaxSize()
             .background(NightSky)
-            // Alle Taps schlucken, damit nichts an die Kacheln darunter durchgeht.
+            // Swallow all taps so nothing reaches the tiles underneath.
             .clickable(interactionSource = null, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {

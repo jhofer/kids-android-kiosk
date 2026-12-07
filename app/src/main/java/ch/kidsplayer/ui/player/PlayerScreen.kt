@@ -61,7 +61,7 @@ fun PlayerScreen(
     state: PlayerUiState,
     fallbackCover: Any?,
     accent: Color,
-    /** z. B. "3/22" – nur bei Alben, sonst null. */
+    /** e.g. "3/22" – albums only, otherwise null. */
     trackPosition: String? = null,
     onTogglePause: () -> Unit,
     onNext: () -> Unit,
@@ -125,7 +125,7 @@ fun PlayerScreen(
 
 @Composable
 private fun CoverImage(state: PlayerUiState, fallbackCover: Any?) {
-    // Sanftes Überblenden bei Titelwechsel – dezente Animation.
+    // Soft crossfade on track change – subtle animation.
     AnimatedContent(
         targetState = state.cover ?: fallbackCover,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -160,12 +160,12 @@ private fun Controls(
     onHome: () -> Unit,
 ) {
     BoxWithConstraints(modifier) {
-    // Wenig Höhe (Querformat auf kleinen Handys): kleinerer Abstand und Play-Knopf.
+    // Little height (landscape on small phones): smaller spacing and play button.
     val compact = maxHeight < 300.dp
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Schmale Geräte (z. B. 312 dp nutzbar): Knöpfe schrumpfen bis aufs Minimum (96 dp),
-            // damit nichts abgeschnitten wird.
+            // Narrow devices (e.g. 312 dp usable): buttons shrink down to the minimum (96 dp)
+            // so nothing gets cut off.
             val (side, fullCenter) = controlSizes(maxWidth)
             val center = if (compact) fullCenter.coerceAtMost(116.dp) else fullCenter
             Row(
@@ -190,7 +190,7 @@ private fun Controls(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Dauerschleife: an = sonnengelb, aus = blass. Gleiches Symbol, damit Kinder es wiedererkennen.
+            // Repeat: on = sun yellow, off = faded. Same icon so kids recognise it.
             BigRoundButton(
                 Icons.Rounded.RepeatOne,
                 stringResource(if (repeatOne) R.string.cd_repeat_on else R.string.cd_repeat_off),
@@ -206,7 +206,7 @@ private fun Controls(
     }
 }
 
-/** Grössen für Zurück/Play/Vor: ideal 100/140/100 dp, bei wenig Platz kleiner, aber nie unter 96 dp. */
+/** Sizes for previous/play/next: ideally 100/140/100 dp, smaller when space is tight, but never below 96 dp. */
 internal fun controlSizes(width: Dp): Pair<Dp, Dp> {
     val gaps = 16.dp
     val side = ((width - gaps) * (100f / 340f)).coerceIn(96.dp, 100.dp)

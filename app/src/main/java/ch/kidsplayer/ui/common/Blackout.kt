@@ -17,10 +17,10 @@ import androidx.compose.ui.unit.dp
 import androidx.activity.compose.LocalActivity
 
 /**
- * Schwarzer Bildschirm ohne jede Reaktion (Fokus-Modus). Helligkeit auf Minimum, falls das
- * Ausschalten per Device Owner nicht klappt – dann schaltet das System nach dem Timeout ab.
- * Kleiner roter Punkt oben links (an der Eltern-Ecke): zeigt bei wenig Licht, dass der
- * Bildschirm an und nur schwarz ist.
+ * Black screen that ignores all input (focus mode). Brightness at minimum in case turning the
+ * screen off via Device Owner fails – the system then switches it off after the timeout.
+ * Small red dot in the top-left (at the parent corner): shows in low light that the
+ * screen is on and just black.
  */
 @Composable
 fun Blackout() {

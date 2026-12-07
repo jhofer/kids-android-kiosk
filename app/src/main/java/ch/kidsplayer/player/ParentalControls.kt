@@ -15,8 +15,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Setzt die Eltern-Regeln durch, unabhängig davon, welcher Bildschirm gerade sichtbar ist:
- * maximale Lautstärke, Schlaf-Timer, Nachtsperre und Tageslimit.
+ * Enforces the parents' rules, regardless of which screen is currently visible:
+ * maximum volume, sleep timer, night lock and daily limit.
  */
 class ParentalControls(
     private val scope: CoroutineScope,
@@ -34,14 +34,14 @@ class ParentalControls(
     private var wasPlaying = false
 
     private val _timeUp = MutableStateFlow(false)
-    /** Tageslimit erreicht: Kinder-Oberfläche zeigt den Mond (wie die Nachtsperre). */
+    /** Daily limit reached: the kids' UI shows the hourglass (night lock: moon). */
     val timeUp: StateFlow<Boolean> = _timeUp.asStateFlow()
 
     private val _usedTodayMin = MutableStateFlow(0)
     val usedTodayMin: StateFlow<Int> = _usedTodayMin.asStateFlow()
 
     private val _limitProgress = MutableStateFlow<Float?>(null)
-    /** Wie viel vom Tageslimit verbraucht ist (0..1), `null` = kein Limit – für den Balken. */
+    /** How much of the daily limit is used up (0..1), `null` = no limit – for the bar. */
     val limitProgress: StateFlow<Float?> = _limitProgress.asStateFlow()
 
     private val sleepTimer = SleepTimer { SystemClock.elapsedRealtime() }
@@ -76,19 +76,19 @@ class ParentalControls(
         }
     }
 
-    /** Vom UI aufzurufen, wenn das Kind Musik startet (Kachel oder Play). */
+    /** To be called by the UI when the child starts music (tile or play). */
     fun onPlaybackRequested() {
         sleepTimer.onPlaybackStarted(current.sleepTimerMinutes)
         updateRemaining()
     }
 
-    /** Ob gerade gespielt werden darf (Nachtsperre, Tageslimit). */
+    /** Whether playback is currently allowed (night lock, daily limit). */
     fun playbackAllowed(): Boolean = !_nightActive.value && !_timeUp.value
 
-    /** Eltern: heutigen Zähler zurücksetzen. */
+    /** Parents: reset today's counter. */
     fun resetToday() = adjustUsage { DailyUsage(today(), 0) }
 
-    /** Eltern: [minutes] Extra-Zeit für heute. */
+    /** Parents: [minutes] of extra time for today. */
     fun grantExtra(minutes: Int) = adjustUsage { it.withExtra(today(), minutes) }
 
     private fun adjustUsage(change: (DailyUsage) -> DailyUsage) {
@@ -97,14 +97,14 @@ class ParentalControls(
         evaluate()
     }
 
-    /** Zählt die Zeit seit dem letzten Tick, wenn dazwischen Musik lief. */
+    /** Counts the time since the last tick if music was playing in between. */
     private fun trackUsage() {
         val nowMs = elapsed()
         val ps = player.state.value
         val playing = ps.kidsPlaying
         val last = lastTickMs
         if (usageLoaded && last != null && wasPlaying) {
-            // Begrenzen: lange Lücken (z. B. Prozess eingefroren) nicht voll anrechnen.
+            // Cap it: don't fully count long gaps (e.g. process frozen).
             usage = usage.plus(today(), (nowMs - last).coerceAtMost(2 * TICK_MS))
             scope.launch { runCatching { usageStore.saveUsage(usage) } }
         }
@@ -133,7 +133,7 @@ class ParentalControls(
 
         if (sleepTimer.consumeExpired()) player.pause()
         updateRemaining()
-        // Lautstärke regelmässig nachziehen (falls ein Beobachter-Event verpasst wurde).
+        // Re-apply the volume regularly (in case an observer event was missed).
         volume.enforce()
     }
 

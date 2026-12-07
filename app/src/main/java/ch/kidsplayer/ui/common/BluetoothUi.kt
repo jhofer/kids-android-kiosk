@@ -50,7 +50,7 @@ import ch.kidsplayer.ui.theme.Mint
 import ch.kidsplayer.ui.theme.Plum
 import ch.kidsplayer.ui.theme.Sky
 
-/** Runder Knopf in der Übersicht: blau = Bluetooth-Gerät verbunden. */
+/** Round button on the overview: blue = Bluetooth device connected. */
 @Composable
 fun BluetoothButton(state: BtState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val connected = state.connectedDevice != null
@@ -71,8 +71,8 @@ private fun iconFor(kind: AudioDeviceKind): ImageVector = when (kind) {
 }
 
 /**
- * Vollbild-Auswahl: gekoppelte Kopfhörer/Lautsprecher und "Handy" (eingebauter Lautsprecher).
- * Schliesst sich selbst, sobald die gewünschte Verbindung steht.
+ * Full-screen picker: paired headphones/speakers and "phone" (built-in speaker).
+ * Closes itself as soon as the requested connection is established.
  */
 @Composable
 fun BluetoothPicker(
@@ -83,7 +83,7 @@ fun BluetoothPicker(
 ) {
     val throttle = rememberClickThrottle(800)
     var requested by remember { mutableStateOf<String?>(null) }
-    // Verbindung steht → Auswahl schliessen.
+    // Connection established → close the picker.
     LaunchedEffect(state.connecting, state.connectedDevice?.address) {
         val r = requested
         if (r != null && state.connecting == null && state.connectedDevice?.address == r) onClose()
@@ -92,7 +92,7 @@ fun BluetoothPicker(
 
     Box(
         Modifier.fillMaxSize().background(Cream)
-            // Taps auf den Hintergrund nicht an die Übersicht durchreichen.
+            // Don't pass taps on the background through to the overview.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
     ) {
         Column(
@@ -155,7 +155,7 @@ private fun DeviceChoice(icon: ImageVector, label: String, active: Boolean, busy
             if (busy) CircularProgressIndicator(Modifier.size(146.dp), color = Plum, strokeWidth = 6.dp)
         }
         Spacer(Modifier.height(8.dp))
-        // Für die Eltern lesbar; Kinder erkennen ihr Gerät am Symbol und an der Farbe.
+        // Readable for parents; kids recognise their device by icon and color.
         Text(
             label, style = MaterialTheme.typography.titleMedium, color = Plum, textAlign = TextAlign.Center,
             maxLines = 2, overflow = TextOverflow.Ellipsis,

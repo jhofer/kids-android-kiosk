@@ -24,20 +24,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Verbindung zur Spotify-App über das App Remote SDK.
+ * Connection to the Spotify app via the App Remote SDK.
  *
- * - [connect] / [disconnect] werden an den Lebenszyklus der App gekoppelt.
- * - Bricht die Verbindung ab, wird automatisch mit exponentiellem Backoff neu verbunden.
- * - Der Zustand wird als [StateFlow] bereitgestellt; die UI zeigt bei Problemen nur ein Symbol.
+ * - [connect] / [disconnect] are tied to the app's lifecycle.
+ * - If the connection drops, it reconnects automatically with exponential backoff.
+ * - The state is exposed as a [StateFlow]; on problems the UI shows only an icon.
  *
- * Alle SDK-Callbacks kommen auf dem Main-Thread; [scope] muss ebenfalls Main sein.
+ * All SDK callbacks arrive on the main thread; [scope] must be Main as well.
  */
 class SpotifyConnector(
     context: Context,
     private val clientId: () -> String,
     private val redirectUri: String,
     private val scope: CoroutineScope,
-    /** Album/Playlist, das nach dem Ende von [String] folgt (nächste Kachel). */
+    /** Album/playlist that follows after [String] ends (next tile). */
     private val nextContent: (String) -> String = { it },
 ) : MusicPlayer {
 
@@ -63,7 +63,7 @@ class SpotifyConnector(
         doConnect()
     }
 
-    /** Sofort neu verbinden (z. B. nach erneuter Autorisierung im Elternbereich). */
+    /** Reconnect immediately (e.g. after re-authorization in the parent area). */
     fun reconnectNow() {
         reconnectJob?.cancel()
         reconnectJob = null
@@ -97,7 +97,7 @@ class SpotifyConnector(
         }
         val params = ConnectionParams.Builder(clientId)
             .setRedirectUri(redirectUri)
-            // Keine Spotify-Dialoge vor dem Kind – die Autorisierung macht der Elternbereich.
+            // No Spotify dialogs in front of the child – authorization is done in the parent area.
             .showAuthView(false)
             .build()
 
@@ -108,7 +108,7 @@ class SpotifyConnector(
                     SpotifyAppRemote.disconnect(spotifyAppRemote)
                     return
                 }
-                Log.i(TAG, "Verbunden mit Spotify")
+                Log.i(TAG, "Connected to Spotify")
                 remote = spotifyAppRemote
                 backoff.reset()
                 _state.update { it.copy(connection = ConnectionStatus.CONNECTED, problem = null) }
@@ -120,10 +120,10 @@ class SpotifyConnector(
             }
 
             override fun onFailure(error: Throwable) {
-                // Wird sowohl bei fehlgeschlagenem Verbindungsaufbau als auch bei späterem
-                // Verbindungsverlust aufgerufen.
+                // Called both when establishing the connection fails and when the connection
+                // is lost later.
                 connecting = false
-                Log.w(TAG, "Spotify-Verbindung fehlgeschlagen/verloren", error)
+                Log.w(TAG, "Spotify connection failed/lost", error)
                 dropRemote()
                 handleFailure(error)
             }
@@ -137,7 +137,7 @@ class SpotifyConnector(
             is CouldNotFindSpotifyApp -> markUnavailable("Spotify-App nicht gefunden")
             is UnsupportedFeatureVersionException -> markUnavailable("Spotify-App ist zu alt – bitte aktualisieren")
             is UnsupportedOperationException -> {
-                // Stub-Build ohne SDK – Reconnect sinnlos.
+                // Stub build without SDK – reconnecting is pointless.
                 markUnavailable(error.message ?: "Spotify SDK fehlt")
                 return
             }
@@ -145,15 +145,15 @@ class SpotifyConnector(
                 it.copy(connection = ConnectionStatus.RECONNECTING, problem = error.message ?: error.javaClass.simpleName)
             }
         }
-        // Auch bei "dauerhaften" Fehlern langsam weiter probieren – z. B. wenn Spotify gerade
-        // aktualisiert wird oder die Eltern nebenher autorisieren.
+        // Keep retrying slowly even on "permanent" errors – e.g. while Spotify is being
+        // updated or the parents are authorizing in the meantime.
         scheduleReconnect()
     }
 
     private fun scheduleReconnect() {
         if (!wanted || reconnectJob?.isActive == true) return
         val wait = backoff.nextDelayMs()
-        Log.i(TAG, "Reconnect in ${wait}ms (Versuch ${backoff.attempt})")
+        Log.i(TAG, "Reconnect in ${wait}ms (attempt ${backoff.attempt})")
         reconnectJob = scope.launch {
             delay(wait)
             reconnectJob = null
@@ -179,16 +179,16 @@ class SpotifyConnector(
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var lastTrackAlbumUri: String? = null
     private var lastPaused = true
-    /** Ein fremdes Lied, das während der Schonfrist kam, sonst nie mehr geprüft würde. */
+    /** A foreign song that arrived during the grace period would otherwise never be checked again. */
     private val recheckContent = Runnable { guardContent(lastTrackAlbumUri, lastPaused) }
 
     private fun subscribePlayerState(r: SpotifyAppRemote) {
         val sub = r.playerApi.subscribeToPlayerState()
         sub.setEventCallback { ps -> onPlayerState(r, ps) }
-        sub.setErrorCallback { t -> Log.w(TAG, "PlayerState-Abo Fehler", t) }
+        sub.setErrorCallback { t -> Log.w(TAG, "PlayerState subscription error", t) }
         playerStateSub = sub
         r.playerApi.subscribeToPlayerContext().setEventCallback { ctx ->
-            Log.i(TAG, "Wiedergabe-Kontext: ${ctx.uri} (${ctx.type})")
+            Log.i(TAG, "Playback context: ${ctx.uri} (${ctx.type})")
             playerContextUri = ctx.uri
             playerContextAutoplay = ctx.type == "music_autoplay"
             guardContent(lastTrackAlbumUri, lastPaused)
@@ -215,11 +215,11 @@ class SpotifyConnector(
             lastImageUri = imageUri.raw
             val call = r.imagesApi.getImage(imageUri, Image.Dimension.LARGE)
             call.setResultCallback { bitmap -> _state.update { s -> s.copy(cover = bitmap) } }
-            call.setErrorCallback { t -> Log.w(TAG, "Cover nicht geladen", t) }
+            call.setErrorCallback { t -> Log.w(TAG, "Cover not loaded", t) }
         }
     }
 
-    /** Kein Spotify-Autoplay: fremde Lieder nach dem Ende des Gewählten verhindern. */
+    /** No Spotify autoplay: prevent foreign songs after the chosen item ends. */
     private fun guardContent(trackAlbumUri: String?, paused: Boolean) {
         val now = android.os.SystemClock.elapsedRealtime()
         lastTrackAlbumUri = trackAlbumUri
@@ -232,28 +232,28 @@ class SpotifyConnector(
         val action = contentGuard.onState(now, trackAlbumUri, playerContextUri, paused, playerContextAutoplay)
         val elsewhere = contentGuard.released && !paused
         if (elsewhere != _state.value.elsewhere) {
-            Log.i(TAG, if (elsewhere) "Spotify spielt anderswo (nicht für die Kinder) – greife nicht ein" else "Wiedergabe wieder für die Kinder")
+            Log.i(TAG, if (elsewhere) "Spotify playing elsewhere (not for the kids) – not intervening" else "Playback is for the kids again")
             _state.update { it.copy(elsewhere = elsewhere) }
         }
         when (action) {
             ContentGuard.Action.NONE -> Unit
             ContentGuard.Action.FINISHED -> contentGuard.contextUri?.let {
                 val next = nextContent(it)
-                Log.i(TAG, "$it zu Ende (sonst Spotify-Autoplay) → $next")
+                Log.i(TAG, "$it finished (otherwise Spotify autoplay) → $next")
                 play(next, fromStart = true)
             }
         }
     }
 
-    // --- Steuerung -------------------------------------------------------------------------
+    // --- Controls --------------------------------------------------------------------------
 
     override fun play(uri: String) = play(uri, fromStart = false)
 
-    /** [fromStart]: beim ersten Lied beginnen – Spotify setzt kürzlich gespielte Alben sonst fort. */
+    /** [fromStart]: start at the first song – otherwise Spotify resumes recently played albums. */
     private fun play(uri: String, fromStart: Boolean) {
         val r = connected
         if (r == null) {
-            // Wunsch merken und abspielen, sobald die Verbindung steht.
+            // Remember the request and play as soon as the connection is up.
             pendingPlayUri = uri
             connect()
             return
@@ -263,13 +263,13 @@ class SpotifyConnector(
         contentGuard.onPlay(uri, android.os.SystemClock.elapsedRealtime())
         _state.update { it.copy(contextUri = uri, elsewhere = false) }
         val call = if (fromStart) r.playerApi.skipToIndex(uri, 0) else r.playerApi.play(uri)
-        call.setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
-        // Neue Auswahl startet ohne Dauerschleife – sonst liefe unbemerkt das erste Lied endlos.
+        call.setErrorCallback { t -> Log.w(TAG, "play($uri) failed", t) }
+        // A new choice starts without repeat – otherwise the first song would loop endlessly unnoticed.
         if (_state.value.repeatOne) setRepeatOne(false)
     }
 
     override fun pause() {
-        // Läuft die Musik auf einem anderen Gerät, gehört sie nicht den Kindern – nicht anhalten.
+        // If the music is playing on another device, it isn't the kids' – don't pause it.
         if (_state.value.elsewhere) return
         connected?.playerApi?.pause()
     }
@@ -291,10 +291,10 @@ class SpotifyConnector(
 
     override fun setRepeatOne(enabled: Boolean) {
         val r = connected ?: return
-        // Sofort anzeigen; das PlayerState-Abo bestätigt bzw. korrigiert den Zustand.
+        // Show immediately; the PlayerState subscription confirms or corrects the state.
         _state.update { it.copy(repeatOne = enabled) }
         r.playerApi.setRepeat(if (enabled) Repeat.ONE else Repeat.OFF)
-            .setErrorCallback { t -> Log.w(TAG, "setRepeat fehlgeschlagen", t) }
+            .setErrorCallback { t -> Log.w(TAG, "setRepeat failed", t) }
     }
 
     override fun previous() {

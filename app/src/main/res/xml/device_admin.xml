@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <device-admin>
     <uses-policies>
-        <!-- Bildschirm ausschalten, wenn ein Lied gewählt ist (Fokus-Modus). -->
+        <!-- Turn the screen off once a song is chosen (focus mode). -->
         <force-lock />
     </uses-policies>
 </device-admin>

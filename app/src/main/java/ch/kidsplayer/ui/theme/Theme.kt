@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
-// Fröhlich, aber ruhig: warme Pastelltöne, kein greller Kontrast.
+// Cheerful but calm: warm pastel tones, no harsh contrast.
 val Cream = Color(0xFFFDF6EC)
 val Sun = Color(0xFFFFC86B)
 val Peach = Color(0xFFFFA38F)
@@ -20,7 +20,7 @@ val NightSky = Color(0xFF141933)
 
 val TilePalette = listOf(Sun, Peach, Mint, Sky, Lavender)
 
-/** Farbe einer Kachel: aus der Config, sonst stabil aus der ID – gleich in Übersicht und Player. */
+/** Tile color: from the config, otherwise derived stably from the ID – same on overview and player. */
 fun tileColor(item: ch.kidsplayer.config.ContentItem): Color =
     parseHexColor(item.color) ?: TilePalette[(item.id.hashCode() and 0x7fffffff) % TilePalette.size]
 
@@ -46,7 +46,7 @@ fun KidsPlayerTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = KidsColors, shapes = KidsShapes, content = content)
 }
 
-/** "#RRGGBB" → Color, bei Fehlern null. */
+/** "#RRGGBB" → Color, null on error. */
 fun parseHexColor(hex: String?): Color? {
     if (hex == null) return null
     val h = hex.removePrefix("#")

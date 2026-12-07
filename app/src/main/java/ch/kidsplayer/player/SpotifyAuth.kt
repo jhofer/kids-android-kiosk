@@ -7,21 +7,21 @@ import com.spotify.sdk.android.auth.AuthorizationRequest
 import com.spotify.sdk.android.auth.AuthorizationResponse
 
 /**
- * Einmalige Autorisierung über die Spotify Auth Library (ab 5.0 intern PKCE + Token-Austausch).
- * Ist die Spotify-App installiert, läuft der Login über die App, sonst über den Browser.
- * Danach kann sich [SpotifyConnector] ohne Dialog verbinden, und [SpotifyWebApi] nutzt das
- * Access-/Refresh-Token, um die Alben der Playlists aus der Config zu lesen.
+ * One-time authorization via the Spotify Auth Library (since 5.0 internally PKCE + token exchange).
+ * If the Spotify app is installed, login runs through the app, otherwise through the browser.
+ * Afterwards [SpotifyConnector] can connect without a dialog, and [SpotifyWebApi] uses the
+ * access/refresh token to read the albums of the playlists from the config.
  */
 object SpotifyAuth {
     val SCOPES = arrayOf(
         "app-remote-control",
-        // Für "playlistAlbums": eigene/kollaborative Playlists lesen.
+        // For "playlistAlbums": read own/collaborative playlists.
         "playlist-read-private",
         "playlist-read-collaborative",
     )
 
     sealed interface Outcome {
-        /** [accessToken] ist null, falls die Lib (alte Spotify-App) nur den Code geliefert hat. */
+        /** [accessToken] is null if the lib (old Spotify app) only returned the code. */
         data class Success(val accessToken: String?, val expiresInSec: Int, val refreshToken: String?) : Outcome
         data object Cancelled : Outcome
         data class Failed(val reason: String) : Outcome

@@ -1,13 +1,13 @@
 /*
- * Stubs für das Spotify App Remote SDK.
+ * Stubs for the Spotify App Remote SDK.
  *
- * Das echte SDK gibt es NICHT auf Maven Central, sondern nur als AAR in den GitHub-Releases:
+ * The real SDK is NOT on Maven Central, only available as an AAR in the GitHub releases:
  *   https://github.com/spotify/android-sdk/releases  →  spotify-app-remote-release-<version>.aar
- * Es liegt in DIESEM Ordner und wird von app/build.gradle.kts direkt eingebunden
- * (AGP 9 erlaubt lokale AARs nur in App-Modulen, nicht in Libraries, die als AAR gebündelt werden).
+ * It lives in THIS folder and is included directly by app/build.gradle.kts
+ * (AGP 9 allows local AARs only in app modules, not in libraries that are bundled as an AAR).
  *
- * Dieses Modul enthält nur kleine API-Stubs (src/stub) und wird nur verwendet, wenn das AAR fehlt –
- * die App zeigt dann dauerhaft "Musik schläft".
+ * This module only contains small API stubs (src/stub) and is only used when the AAR is missing –
+ * the app then permanently shows "music is sleeping".
  */
 plugins {
     alias(libs.plugins.android.library)

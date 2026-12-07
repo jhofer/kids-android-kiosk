@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.first
 
 private val Context.tokenStore: DataStore<Preferences> by preferencesDataStore(name = "spotify_tokens")
 
-/** Zugangsdaten für die Spotify Web API (aus dem PKCE-Login der Auth Library). */
+/** Credentials for the Spotify Web API (from the PKCE login of the Auth Library). */
 data class SpotifyTokens(
     val accessToken: String?,
-    /** System.currentTimeMillis(), ab dem das Access-Token als abgelaufen gilt. */
+    /** System.currentTimeMillis() from which the access token counts as expired. */
     val expiresAtMs: Long,
     val refreshToken: String?,
 )
@@ -31,7 +31,7 @@ class SpotifyTokenStore(private val context: Context) {
         SpotifyTokens(it[Keys.ACCESS], it[Keys.EXPIRES_AT] ?: 0L, it[Keys.REFRESH])
     }
 
-    /** Neues Access-Token speichern; ein neues Refresh-Token nur, wenn Spotify eines mitschickt. */
+    /** Stores a new access token; a new refresh token only if Spotify sends one. */
     suspend fun save(accessToken: String, expiresInSec: Int, refreshToken: String?) = context.tokenStore.edit {
         it[Keys.ACCESS] = accessToken
         it[Keys.EXPIRES_AT] = System.currentTimeMillis() + expiresInSec * 1000L

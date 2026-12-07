@@ -43,13 +43,13 @@ import kotlinx.coroutines.withContext
 sealed interface Screen {
     data object Home : Screen
     data class Player(val item: ContentItem) : Screen
-    /** PIN festlegen (erster Start) oder ändern. [firstEntry] = bereits einmal eingegebene PIN. */
+    /** Set the PIN (first launch) or change it. [firstEntry] = PIN already entered once. */
     data class PinSetup(val firstEntry: String? = null, val canCancel: Boolean = false) : Screen
     data object PinEntry : Screen
     data object Parents : Screen
 }
 
-/** Einmalige Aktionen, die die Activity ausführen muss. */
+/** One-off actions the activity has to perform. */
 sealed interface UiEvent {
     data object StartSpotifyAuth : UiEvent
     data object StopKiosk : UiEvent
@@ -74,7 +74,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     private val _events = Channel<UiEvent>(Channel.BUFFERED)
     val events: Flow<UiEvent> = _events.receiveAsFlow()
 
-    /** null, solange DataStore noch lädt. */
+    /** null while DataStore is still loading. */
     val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val tiles: StateFlow<List<Tile>> = combine(c.configRepository.state, c.coverCache.version) { cfg, _ ->
@@ -83,31 +83,31 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
 
     val player: StateFlow<PlayerUiState> = c.musicPlayer.state
 
-    /** Fokus-Modus: Lied gewählt oder Zapping-Sperre → Kinder sehen nur Schwarz. */
+    /** Focus mode: song chosen or zapping lock → kids only see black. */
     val focusState: StateFlow<FocusState> = c.focus.state
     val focusProgress: StateFlow<FocusProgress> = c.focus.progress
     val limitProgress: StateFlow<Float?> = c.parentalControls.limitProgress
 
-    /** "3/22": Position des laufenden Titels, nur wenn ein Album gewählt wurde. */
+    /** "3/22": position of the current track, only when an album was chosen. */
     val trackPosition: StateFlow<TrackPosition?> = combine(_screen, player) { s, p ->
         val item = (s as? Screen.Player)?.item
         if (item != null && item.spotifyUri == p.albumUri && p.trackUri != null) Triple(p.albumUri, p.trackUri, p.trackTitle) else null
     }.distinctUntilChanged().mapLatest { key ->
         key?.let { (album, track, name) ->
             runCatching { c.albumTracks.position(album, track, name) }
-                .onFailure { Log.w("MainViewModel", "Titelnummer nicht ermittelt", it) }.getOrNull()
+                .onFailure { Log.w("MainViewModel", "Could not determine track number", it) }.getOrNull()
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Inhalte/Playlist werden gerade geladen (Ziehen-Anzeige in der Übersicht). */
+    /** Content/playlist is currently loading (pull indicator on the overview). */
     val contentLoading: StateFlow<Boolean> = c.configRepository.state.map { it.loading }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val _pullRefreshing = MutableStateFlow(false)
     val pullRefreshing: StateFlow<Boolean> = _pullRefreshing.asStateFlow()
-    /** Mond über der Kinder-Oberfläche: Nachtsperre oder Tageslimit erreicht. */
+    /** Moon over the kids UI: night lock active or daily limit reached. */
     val nightActive: StateFlow<Boolean> = combine(c.parentalControls.nightActive, c.parentalControls.timeUp) { n, t -> n || t }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    /** Nur das Tageslimit sperrt (keine Nachtsperre): Sanduhr statt Mond. */
+    /** Only the daily limit locks (no night lock): hourglass instead of moon. */
     val onlyTimeUp: StateFlow<Boolean> = combine(c.parentalControls.nightActive, c.parentalControls.timeUp) { n, t -> t && !n }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -132,16 +132,16 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         viewModelScope.launch {
             c.configRepository.loadLocal()
             val s = settings.filterNotNull().first()
-            // Erster Start: Eltern legen zuerst eine PIN fest.
+            // First launch: parents set a PIN first.
             if (!s.hasPin) _screen.value = Screen.PinSetup()
             c.configRepository.refresh(s.configUrl)
         }
         viewModelScope.launch {
-            // Im Elternbereich/PIN nichts sperren und Eingaben nicht als Zapping zählen.
+            // In the parent area/PIN screens, lock nothing and don't count input as zapping.
             _screen.collect { s -> c.focus.parentsActive = s !is Screen.Home && s !is Screen.Player }
         }
         viewModelScope.launch {
-            // Album zu Ende → nächste Kachel läuft: Player zeigt sie an.
+            // Album finished → next tile is playing: the player shows it.
             player.map { it.contextUri }.distinctUntilChanged().collect { uri ->
                 val s = _screen.value
                 if (s is Screen.Player && uri != null && uri != s.item.spotifyUri) {
@@ -150,12 +150,12 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
             }
         }
         viewModelScope.launch {
-            // Bei Beginn der Nachtsperre zurück zur Übersicht (Schlafbildschirm liegt darüber).
+            // When the night lock starts, go back to the overview (the sleep screen sits on top).
             nightActive.collect { night -> if (night && _screen.value is Screen.Player) _screen.value = Screen.Home }
         }
     }
 
-    // --- Kinder ------------------------------------------------------------------------------
+    // --- Kids --------------------------------------------------------------------------------
 
     fun onTileClick(item: ContentItem) {
         c.focus.onKidAction()
@@ -174,7 +174,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         c.musicPlayer.togglePause()
     }
 
-    /** Übersicht lange nach unten gezogen: Config und Playlist-Alben neu laden. */
+    /** Overview pulled down far: reload config and playlist albums. */
     fun pullToRefresh() {
         if (_pullRefreshing.value || contentLoading.value) return
         viewModelScope.launch {
@@ -198,7 +198,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     }
     fun toggleRepeat() = c.musicPlayer.setRepeatOne(!player.value.repeatOne)
 
-    // --- Bluetooth (Kinder, ohne PIN) ---------------------------------------------------------
+    // --- Bluetooth (kids, no PIN) -------------------------------------------------------------
     val bluetooth: StateFlow<BtState> = c.bluetooth.state
     fun refreshBluetooth() = c.bluetooth.refresh()
     fun connectBluetooth(address: String) = c.bluetooth.connect(address)
@@ -208,13 +208,13 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
     }
 
     fun goHome() {
-        // Aus PIN-Einrichtung beim ersten Start kommt man nicht ohne PIN heraus.
+        // On first launch there is no way out of PIN setup without setting a PIN.
         val s = _screen.value
         if (s is Screen.PinSetup && !s.canCancel) return
         _screen.value = Screen.Home
     }
 
-    /** Bildschirm aus → nach dem Entsperren immer die Übersicht zeigen, Elternbereich schliessen. */
+    /** Screen off → always show the overview after unlocking, close the parent area. */
     fun onScreenOff() {
         val s = _screen.value
         if (s is Screen.PinSetup && !s.canCancel) return
@@ -280,7 +280,7 @@ class MainViewModel(private val c: AppContainer) : ViewModel(), ParentActions {
         _screen.value = if ((_screen.value as? Screen.PinSetup)?.canCancel == true) Screen.Parents else Screen.Home
     }
 
-    // --- Elternbereich -------------------------------------------------------------------------
+    // --- Parent area ---------------------------------------------------------------------------
 
     override fun closeParents() {
         _screen.value = Screen.Home

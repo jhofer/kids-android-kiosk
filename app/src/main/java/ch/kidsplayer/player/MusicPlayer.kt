@@ -4,12 +4,12 @@ import android.graphics.Bitmap
 import kotlinx.coroutines.flow.StateFlow
 
 enum class ConnectionStatus {
-    /** Noch nicht verbunden bzw. Verbindung wird aufgebaut. */
+    /** Not connected yet, or connection is being established. */
     CONNECTING,
     CONNECTED,
-    /** Verbindung weg, Reconnect läuft mit Backoff. */
+    /** Connection lost, reconnect running with backoff. */
     RECONNECTING,
-    /** Dauerhaftes Problem (Spotify fehlt, nicht autorisiert, ...) – Eltern müssen helfen. */
+    /** Persistent problem (Spotify missing, not authorized, ...) – parents must help. */
     UNAVAILABLE,
 }
 
@@ -19,28 +19,28 @@ data class PlayerUiState(
     val artist: String? = null,
     val trackUri: String? = null,
     val albumUri: String? = null,
-    /** Zuletzt gewählte Kachel (Album/Playlist), auch nach automatischem Wechsel zur nächsten. */
+    /** Last chosen tile (album/playlist), also after automatically switching to the next one. */
     val contextUri: String? = null,
-    /** Wiedergabeposition laut letztem Spotify-Ereignis und dessen Zeitpunkt (elapsedRealtime). */
+    /** Playback position according to the last Spotify event and its time (elapsedRealtime). */
     val positionMs: Long = 0,
     val positionAtMs: Long = 0,
     val isPaused: Boolean = true,
     val cover: Bitmap? = null,
-    /** Aktuelles Lied läuft in Dauerschleife. */
+    /** Current song is on repeat. */
     val repeatOne: Boolean = false,
-    /** Technischer Grund (nur für den Elternbereich, nie für Kinder). */
+    /** Technical reason (only for the parent area, never for kids). */
     val problem: String? = null,
     /**
-     * Spotify spielt etwas, das nicht die Kinder gestartet haben – meist ein anderes Gerät mit
-     * demselben Konto (Spotify Connect). Dann nicht eingreifen, nicht zählen, nicht pausieren.
+     * Spotify is playing something the kids did not start – usually another device with the
+     * same account (Spotify Connect). Then don't intervene, don't count, don't pause.
      */
     val elsewhere: Boolean = false,
 ) {
-    /** Musik der Kinder läuft gerade (verbunden, nicht pausiert, nicht von anderswo). */
+    /** The kids' music is currently playing (connected, not paused, not from elsewhere). */
     val kidsPlaying: Boolean get() = connection == ConnectionStatus.CONNECTED && !isPaused && !elsewhere
 }
 
-/** Abstraktion über die Musikquelle, damit UI und Tests nicht direkt am Spotify-SDK hängen. */
+/** Abstraction over the music source so UI and tests don't depend directly on the Spotify SDK. */
 interface MusicPlayer {
     val state: StateFlow<PlayerUiState>
     fun connect()
@@ -51,6 +51,6 @@ interface MusicPlayer {
     fun togglePause()
     fun next()
     fun previous()
-    /** Aktuelles Lied in Dauerschleife (an/aus). */
+    /** Repeat the current song (on/off). */
     fun setRepeatOne(enabled: Boolean)
 }

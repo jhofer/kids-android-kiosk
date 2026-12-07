@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.sp
 import ch.kidsplayer.data.PinHasher
 
 /**
- * Ziffernblock für die Eltern-PIN. Bei [onSubmit] gibt der Aufrufer true zurück, wenn die PIN
- * akzeptiert wurde; sonst wird die Eingabe geleert.
+ * Number pad for the parent PIN. "OK" passes a valid PIN to [onSubmit] and clears the input;
+ * the caller reports errors via [message]. A new [resetKey] also clears the input.
  */
 @Composable
 fun PinPad(

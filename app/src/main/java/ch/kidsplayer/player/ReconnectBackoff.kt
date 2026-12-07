@@ -3,7 +3,7 @@ package ch.kidsplayer.player
 import kotlin.math.min
 import kotlin.random.Random
 
-/** Exponentieller Backoff mit etwas Zufall: 1s, 2s, 4s, … bis max. 60s. */
+/** Exponential backoff with some jitter: 1s, 2s, 4s, … up to max. 60s. */
 class ReconnectBackoff(
     private val baseMs: Long = 1_000,
     private val maxMs: Long = 60_000,

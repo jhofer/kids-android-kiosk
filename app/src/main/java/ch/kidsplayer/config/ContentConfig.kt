@@ -2,15 +2,15 @@ package ch.kidsplayer.config
 
 import kotlinx.serialization.Serializable
 
-/** Von den Eltern gepflegte Inhaltsliste (JSON, siehe docs/config.example.json). */
+/** Content list maintained by the parents (JSON, see docs/config.example.json). */
 @Serializable
 data class ContentConfig(
     val version: Int = 1,
     val items: List<ContentItem> = emptyList(),
     /**
-     * Playlists (Link wie "https://open.spotify.com/playlist/…" oder "spotify:playlist:…"), deren Alben
-     * als Kacheln erscheinen: jedes Album, aus dem mindestens ein Lied in der Playlist ist.
-     * Wegen der Web-API-Regeln nur für Playlists des angemeldeten Spotify-Kontos (oder als Mitbearbeiter).
+     * Playlists (link like "https://open.spotify.com/playlist/…" or "spotify:playlist:…") whose albums
+     * appear as tiles: every album with at least one song in the playlist.
+     * Due to Web API rules, only for playlists of the signed-in Spotify account (or as a collaborator).
      */
     val playlistAlbums: List<String> = emptyList(),
 )
@@ -21,6 +21,6 @@ data class ContentItem(
     val title: String = "",
     val spotifyUri: String,
     val coverUrl: String? = null,
-    /** Hintergrundfarbe der Kachel als "#RRGGBB" (optional). */
+    /** Background color of the tile as "#RRGGBB" (optional). */
     val color: String? = null,
 )

@@ -101,7 +101,7 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                 }
             }
 
-            // Bluetooth-Auswahl über der Übersicht (ohne PIN).
+            // Bluetooth picker over the overview (no PIN).
             AnimatedVisibility(showBtPicker && screen == Screen.Home && !night, enter = fadeIn(), exit = fadeOut()) {
                 BluetoothPicker(
                     state = bt,
@@ -111,20 +111,20 @@ fun KidsPlayerRoot(vm: MainViewModel) {
                 )
             }
 
-            // Nachtsperre/Tageslimit liegt über der Kinder-Oberfläche (nicht über PIN/Elternbereich).
+            // Night lock/daily limit sits over the kids UI (not over PIN/parent area).
             AnimatedVisibility(night && kidsScreen, enter = fadeIn(), exit = fadeOut()) {
                 NightScreen(timeUp = onlyTimeUp)
             }
 
-            // Fokus-Modus: Balken am Rand zeigen, wann die automatische Sperre kommt.
+            // Focus mode: bars at the edge show when the automatic lock kicks in.
             if (kidsScreen && !night) {
                 FocusBars(if (focus == FocusState.Free) focusProgress else FocusProgress(), limitProgress)
             }
 
-            // Fokus-Modus: Lied gewählt / Zapping-Sperre → nur Schwarz, alle Taps werden geschluckt.
+            // Focus mode: song chosen / zapping lock → black only, all taps are swallowed.
             if (focus != FocusState.Free && kidsScreen) Blackout()
 
-            // Versteckter Zugang: 3 s auf die obere linke Ecke drücken – auch auf dem Schlafbildschirm.
+            // Hidden access: press the top-left corner for 3 s – also on the sleep screen.
             if (kidsScreen) HiddenParentCorner(onUnlockRequest = vm::requestParents)
         }
     }

@@ -13,7 +13,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Löst erst aus, wenn der Finger [durationMs] lang ununterbrochen liegen bleibt. */
+/** Triggers only once the finger has stayed down uninterrupted for [durationMs]. */
 fun Modifier.longHold(durationMs: Long, onTriggered: () -> Unit): Modifier = pointerInput(durationMs) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
@@ -30,8 +30,8 @@ fun Modifier.longHold(durationMs: Long, onTriggered: () -> Unit): Modifier = poi
 }
 
 /**
- * Unsichtbare Fläche oben links. 3 Sekunden drücken öffnet den Elternbereich.
- * Muss als letztes Kind in einer Box liegen, damit sie über dem Inhalt liegt.
+ * Invisible area in the top-left corner. Pressing it for 3 seconds opens the parent area.
+ * Must be the last child in a Box so that it sits above the content.
  */
 @Composable
 fun HiddenParentCorner(onUnlockRequest: () -> Unit, size: Dp = 64.dp, holdMs: Long = 3_000) {

@@ -1,26 +1,26 @@
 package ch.kidsplayer.player
 
 /**
- * Hält die Wiedergabe in den Kacheln der Kinder. Nach dem letzten Lied spielt Spotify sonst per
- * "Autoplay" fremde, ähnliche Lieder. Stattdessen meldet [onState] das Ende des Gewählten
- * ([Action.FINISHED]) – egal ob von selbst zu Ende gelaufen oder per "Weiter" beim letzten Lied –
- * und der Aufrufer startet das Album der nächsten Kachel ([nextInList]).
+ * Keeps playback within the kids' tiles. Otherwise, after the last song Spotify plays unrelated,
+ * similar songs via "Autoplay". Instead, [onState] reports the end of the chosen item
+ * ([Action.FINISHED]) – whether it ran out by itself or via "Next" on the last song –
+ * and the caller starts the album of the next tile ([nextInList]).
  *
- * Erkennung: bei Alben gehört jedes Lied zum Album; bei Playlists meldet Spotify den Kontext-Typ
- * "music_autoplay" (die Kontext-URI bleibt dabei gleich – auf dem P30 Pro beobachtet) oder einen
- * anderen Kontext.
+ * Detection: for albums, every song belongs to the album; for playlists, Spotify reports the
+ * context type "music_autoplay" (the context URI stays the same – observed on the P30 Pro) or a
+ * different context.
  *
- * Spotify meldet auch, was auf anderen Geräten mit demselben Konto läuft (Spotify Connect). War die
- * Musik länger als [releaseMs] pausiert und läuft danach etwas weiter, ohne dass die App es
- * gestartet hat ([onPlay]/[onResume]), ist das nicht mehr die Musik der Kinder: Der Wächter gibt
- * frei ([released]) statt die Wiedergabe mit der nächsten Kachel zurückzuholen.
- * TODO(Gerät): Übernimmt ein anderes Gerät, während die Kinder-Musik noch läuft (ohne Pause),
- * greift diese Regel nicht – prüfen, was Spotify dann meldet.
+ * Spotify also reports what is playing on other devices with the same account (Spotify Connect).
+ * If the music was paused for longer than [releaseMs] and something continues playing afterwards
+ * without the app having started it ([onPlay]/[onResume]), it is no longer the kids' music: the
+ * guard lets go ([released]) instead of pulling playback back with the next tile.
+ * TODO(device): If another device takes over while the kids' music is still playing (without a
+ * pause), this rule does not apply – check what Spotify reports then.
  */
 class ContentGuard(
-    /** Nach einer neuen Wahl kommen noch Ereignisse vom alten Stand – nicht werten. */
+    /** After a new choice, events from the old state still arrive – ignore them. */
     private val graceMs: Long = 4_000,
-    /** So lange pausiert, und danach Fremdes → gehört nicht mehr den Kindern. */
+    /** Paused this long, then something foreign → no longer belongs to the kids. */
     private val releaseMs: Long = 30_000,
 ) {
     enum class Action { NONE, FINISHED }
@@ -28,11 +28,11 @@ class ContentGuard(
     var contextUri: String? = null
         private set
 
-    /** Bis dann werden Zustände nicht gewertet; danach den letzten Zustand erneut prüfen. */
+    /** States are ignored until then; afterwards re-check the last state. */
     var graceUntil = Long.MIN_VALUE
         private set
 
-    /** Wiedergabe gehört nicht (mehr) den Kindern – nichts tun, bis die App wieder startet. */
+    /** Playback does not belong to the kids (anymore) – do nothing until the app starts it again. */
     var released = false
         private set
 
@@ -45,7 +45,7 @@ class ContentGuard(
         pausedSince = null
     }
 
-    /** Die App setzt die Wiedergabe fort (Play-Knopf der Kinder): wieder zuständig. */
+    /** The app resumes playback (kids' play button): responsible again. */
     fun onResume(now: Long) {
         if (contextUri == null) return
         released = false
@@ -54,8 +54,8 @@ class ContentGuard(
     }
 
     /**
-     * Neuer Player-Zustand. [trackAlbumUri]: Album des laufenden Lieds; [playerContextUri]:
-     * Wiedergabe-Kontext laut Spotify (kann fehlen); [autoplay]: Spotify meldet Kontext-Typ Autoplay.
+     * New player state. [trackAlbumUri]: album of the current song; [playerContextUri]:
+     * playback context according to Spotify (may be missing); [autoplay]: Spotify reports context type autoplay.
      */
     fun onState(
         now: Long,
@@ -87,10 +87,10 @@ class ContentGuard(
     companion object {
         private const val ALBUM_PREFIX = "spotify:album:"
 
-        /** Letzter Teil der URI – Spotify meldet Playlists teils als spotify:user:…:playlist:ID. */
+        /** Last part of the URI – Spotify sometimes reports playlists as spotify:user:…:playlist:ID. */
         private fun idOf(uri: String) = uri.substringAfterLast(':')
 
-        /** Nächste Kachel nach [current]; nach der letzten wieder die erste. Unbekannt → [current]. */
+        /** Next tile after [current]; after the last one, the first again. Unknown → [current]. */
         fun nextInList(uris: List<String>, current: String): String {
             val i = uris.indexOf(current)
             return if (i < 0) current else uris[(i + 1) % uris.size]

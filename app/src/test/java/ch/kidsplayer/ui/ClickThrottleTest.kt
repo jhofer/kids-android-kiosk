@@ -14,7 +14,7 @@ class ClickThrottleTest {
         val t = ClickThrottle(700) { now }
         var count = 0
         val click = t.guard { count++ }
-        repeat(10) { click(); now += 50 }   // 10 Taps in 500 ms
+        repeat(10) { click(); now += 50 }   // 10 taps in 500 ms
         assertEquals(1, count)
         now += 300
         click()

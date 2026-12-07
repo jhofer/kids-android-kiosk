@@ -16,7 +16,7 @@ import java.net.URL
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Holt Text von einer URL – als Interface, damit Tests ohne Netz auskommen. */
+/** Fetches text from a URL – an interface so tests work without network. */
 fun interface TextFetcher {
     @Throws(IOException::class)
     fun fetch(url: String): String
@@ -40,14 +40,14 @@ object HttpTextFetcher : TextFetcher {
     }
 }
 
-/** Liefert die Alben einer Playlist (Web API) – als Interface, damit Tests ohne Netz auskommen. */
+/** Provides the albums of a playlist (Web API) – an interface so tests work without network. */
 fun interface PlaylistAlbumSource {
-    /** Wirft [IOException] (u. a. bei fehlender Autorisierung oder HTTP-Fehlern). */
+    /** Throws [IOException] (e.g. on missing authorization or HTTP errors). */
     @Throws(IOException::class)
     suspend fun albumsOf(playlistId: String): List<ContentItem>
 }
 
-/** Übersetzt Fehler beim Laden einer Playlist in einen Text für den Elternbereich. */
+/** Turns errors while loading a playlist into a text for the parent area. */
 fun interface PlaylistErrorText {
     fun describe(playlistId: String, error: Throwable): String
 }
@@ -61,20 +61,20 @@ data class ConfigState(
     val items: List<ContentItem> = emptyList(),
     val source: ConfigSource = ConfigSource.NONE,
     val loading: Boolean = false,
-    /** Letzter Fehler beim Laden (nur für den Elternbereich). */
+    /** Last loading error (only for the parent area). */
     val lastError: String? = null,
 )
 
 /**
- * Lade-Reihenfolge: Remote-URL → lokaler Cache (letzte erfolgreiche Remote-Version) → assets/default-config.json.
- * Beim Start wird sofort Cache/Asset angezeigt, die Remote-Version kommt im Hintergrund dazu.
+ * Load order: remote URL → local cache (last successful remote version) → assets/default-config.json.
+ * On startup the cache/asset is shown immediately; the remote version follows in the background.
  */
 class ConfigRepository(
     private val cacheFile: File,
     private val readBundled: () -> String,
     private val coverCache: CoverCache,
     private val fetcher: TextFetcher = HttpTextFetcher,
-    /** Datei für die zuletzt erfolgreich geladenen Playlist-Alben (offline weiter nutzbar). */
+    /** File for the last successfully loaded playlist albums (still usable offline). */
     private val albumCacheFile: File? = null,
     private val albumSource: PlaylistAlbumSource? = null,
     private val errorText: PlaylistErrorText = PlaylistErrorText { id, e -> "Playlist $id: ${e.message}" },
@@ -84,12 +84,12 @@ class ConfigRepository(
     private val mutex = Mutex()
     private val albumJson = Json { ignoreUnknownKeys = true }
 
-    /** Zuletzt angezeigte Config (ohne Playlist-Alben), für [refreshPlaylists]. */
+    /** Last displayed config (without playlist albums), for [refreshPlaylists]. */
     private var current: ContentConfig? = null
     private var currentSource = ConfigSource.NONE
     private var albumCache: Map<String, List<ContentItem>>? = null
 
-    /** Lokale Quellen laden (schnell, offline). */
+    /** Loads local sources (fast, offline). */
     suspend fun loadLocal() = withContext(Dispatchers.IO) {
         mutex.withLock {
             val fromCache = cacheFile.takeIf { it.exists() }?.let { parseOrNull(it.readText()) }
@@ -102,7 +102,7 @@ class ConfigRepository(
         }
     }
 
-    /** Remote laden. Bei Fehlern bleibt der bisherige Stand erhalten. Gibt true bei Erfolg zurück. */
+    /** Loads from remote. On errors the previous state is kept. Returns true on success. */
     suspend fun refresh(url: String?): Boolean = withContext(Dispatchers.IO) {
         if (url.isNullOrBlank()) {
             if (_state.value.source == ConfigSource.NONE) loadLocal()
@@ -121,7 +121,7 @@ class ConfigRepository(
             when (result) {
                 is ConfigParser.Result.Ok -> {
                     runCatching { writeCache(result.config) }
-                        .onFailure { Log.w(TAG, "Cache schreiben fehlgeschlagen", it) }
+                        .onFailure { Log.w(TAG, "Writing cache failed", it) }
                     val note = if (result.skipped > 0) "${result.skipped} ungültige Einträge übersprungen" else null
                     publish(result.config, ConfigSource.REMOTE, note)
                     resolvePlaylistsLocked(note)
@@ -130,7 +130,7 @@ class ConfigRepository(
                 is ConfigParser.Result.Error -> {
                     Log.w(TAG, result.reason)
                     _state.value = _state.value.copy(loading = false, lastError = result.reason)
-                    // Playlists der bisherigen (lokalen) Config trotzdem aktualisieren.
+                    // Still update the playlists of the previous (local) config.
                     resolvePlaylistsLocked(result.reason)
                     false
                 }
@@ -139,8 +139,8 @@ class ConfigRepository(
     }
 
     /**
-     * Alben der Playlists aus der aktuellen Config neu über die Web API laden
-     * (z. B. nach der Spotify-Autorisierung). Ohne Playlists passiert nichts.
+     * Reloads the albums of the playlists in the current config via the Web API
+     * (e.g. after Spotify authorization). Does nothing without playlists.
      */
     suspend fun refreshPlaylists() = withContext(Dispatchers.IO) {
         mutex.withLock { resolvePlaylistsLocked(note = null) }
@@ -151,12 +151,12 @@ class ConfigRepository(
         currentSource = source
         val items = withAlbums(config, loadAlbumCache())
         _state.value = ConfigState(items, source, loading = false, lastError = note)
-        // Cover im Hintergrund lokal ablegen, damit die App offline vollständig bleibt.
-        // CoverCache.version löst danach die Neuzeichnung der Kacheln aus.
+        // Store covers locally in the background so the app stays complete offline.
+        // CoverCache.version then triggers a redraw of the tiles.
         coverCache.ensure(items.mapNotNull { it.coverUrl })
     }
 
-    /** Feste Kacheln zuerst, danach die Playlist-Alben (ohne Doppelte). */
+    /** Fixed tiles first, then the playlist albums (without duplicates). */
     private fun withAlbums(config: ContentConfig, albums: Map<String, List<ContentItem>>): List<ContentItem> {
         val seen = config.items.mapTo(HashSet()) { it.spotifyUri }
         val ids = config.items.mapTo(HashSet()) { it.id }
@@ -177,14 +177,14 @@ class ConfigRepository(
             try {
                 cache[uri] = source.albumsOf(id)
             } catch (e: IOException) {
-                Log.w(TAG, "Playlist $id nicht geladen", e)
-                errors += errorText.describe(id, e) // bisherige Alben (Cache) bleiben
+                Log.w(TAG, "Playlist $id not loaded", e)
+                errors += errorText.describe(id, e) // previous albums (cache) are kept
             }
         }
-        // Nur Playlists behalten, die noch in der Config stehen.
+        // Keep only playlists that are still in the config.
         val kept = cache.filterKeys { it in config.playlistAlbums }
         albumCache = kept
-        runCatching { writeAlbumCache(kept) }.onFailure { Log.w(TAG, "Album-Cache schreiben fehlgeschlagen", it) }
+        runCatching { writeAlbumCache(kept) }.onFailure { Log.w(TAG, "Writing album cache failed", it) }
         val items = withAlbums(config, kept)
         val message = (listOfNotNull(note) + errors).joinToString("\n").ifEmpty { null }
         _state.value = ConfigState(items, currentSource, loading = false, lastError = message)
@@ -196,7 +196,7 @@ class ConfigRepository(
         val file = albumCacheFile
         val loaded = if (file != null && file.exists()) {
             runCatching { albumJson.decodeFromString(AlbumCacheFile.serializer(), file.readText()).playlists }
-                .getOrElse { Log.w(TAG, "Album-Cache unlesbar", it); emptyMap() }
+                .getOrElse { Log.w(TAG, "Album cache unreadable", it); emptyMap() }
         } else {
             emptyMap()
         }

@@ -7,7 +7,7 @@ import org.junit.Test
 class FocusGuardTest {
     private fun playing(uri: String, pos: Long = 0, at: Long = 0) = PlaybackSnapshot(uri, true, pos, at)
 
-    /** Simuliert Sekundentakt von [from] bis [to] (inklusive). */
+    /** Simulates a one-second tick from [from] to [to] (inclusive). */
     private fun FocusGuard.run(from: Long, to: Long, snap: (Long) -> PlaybackSnapshot): FocusState {
         var t = from
         var s: FocusState = state
@@ -55,8 +55,8 @@ class FocusGuardTest {
         val g = FocusGuard()
         g.onKidAction(0)
         g.run(0, 10_000) { playing("a", 0, 0) }
-        g.update(150_000, playing("a", 0, 0)) // läuft, Schätzung 150 s
-        assertEquals(FocusState.Free, g.update(151_000, playing("a", 0, 151_000))) // neu gestartet
+        g.update(150_000, playing("a", 0, 0)) // playing, estimate 150 s
+        assertEquals(FocusState.Free, g.update(151_000, playing("a", 0, 151_000))) // restarted
     }
 
     @Test
@@ -75,7 +75,7 @@ class FocusGuardTest {
         var t = 0L
         var uri = 0
         while (t < 60_000) {
-            if (t % 5_000 == 0L) { g.onKidAction(t); uri++ } // alle 5 s etwas Neues
+            if (t % 5_000 == 0L) { g.onKidAction(t); uri++ } // something new every 5 s
             g.update(t, playing("t$uri"))
             t += 1_000
         }
@@ -98,7 +98,7 @@ class FocusGuardTest {
         val g = FocusGuard()
         g.onKidAction(0)
         g.update(0, PlaybackSnapshot(null, false))
-        g.update(40_000, PlaybackSnapshot(null, false)) // 40 s nichts angetippt
+        g.update(40_000, PlaybackSnapshot(null, false)) // nothing tapped for 40 s
         g.onKidAction(50_000)
         assertEquals(FocusState.Free, g.update(70_000, PlaybackSnapshot(null, false)))
     }
@@ -108,9 +108,9 @@ class FocusGuardTest {
         val g = FocusGuard()
         g.onKidAction(0)
         g.run(0, 10_000) { playing("a") }
-        // Lied zu Ende, Album läuft 10 min von selbst weiter: keine Sperre, keine Zeit verbraucht.
+        // Song over, album plays on by itself for 10 min: no lock, no time used.
         assertEquals(FocusState.Free, g.run(200_000, 800_000) { playing("b", 0, 200_000) })
-        // Jetzt navigiert das Kind: 59 s lang alle 5 s etwas anderes → noch frei.
+        // Now the kid navigates: something else every 5 s for 59 s → still free.
         var t = 800_000L
         var n = 0
         while (t < 859_000) {
@@ -118,7 +118,7 @@ class FocusGuardTest {
             assertEquals(FocusState.Free, g.update(t, playing("z$n", 0, t)))
             t += 1_000
         }
-        // Nach 1 min Zapping: Sperre.
+        // After 1 min of zapping: locked.
         g.onKidAction(860_000)
         assertTrue(g.update(860_000, playing("z99", 0, 860_000)) is FocusState.Penalty)
     }
@@ -152,7 +152,7 @@ class FocusGuardTest {
         g.run(0, 5_000) { playing("a") }
         assertEquals(FocusProgress(choose = 0.5f, zap = 5_000f / 60_000), g.progress(5_000))
         g.update(10_000, playing("a"))
-        // Gesperrt: keine Balken.
+        // Locked: no bars.
         assertEquals(FocusProgress(), g.progress(10_000))
     }
 

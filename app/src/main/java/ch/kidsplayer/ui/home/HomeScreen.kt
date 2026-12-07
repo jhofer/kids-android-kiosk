@@ -51,10 +51,10 @@ import ch.kidsplayer.ui.theme.tileColor
 import ch.kidsplayer.ui.theme.parseHexColor
 import coil3.compose.AsyncImage
 
-/** Eine Kachel: Inhalt + das, was Coil laden soll (lokale Datei aus dem Cache oder URL). */
+/** A tile: content + what Coil should load (local file from the cache, or URL). */
 data class Tile(val item: ContentItem, val cover: Any?)
 
-/** 2 Spalten im Hochformat, 3–4 im Querformat (abhängig von der Breite). */
+/** 2 columns in portrait, 3–4 in landscape (depending on the width). */
 fun columnsFor(widthDp: Int, heightDp: Int): Int = when {
     widthDp <= heightDp -> 2
     widthDp >= 900 -> 4
@@ -73,13 +73,13 @@ fun HomeScreen(
         val landscape = maxWidth > maxHeight
         val grid: @Composable (Modifier) -> Unit = { m -> PullableGrid(m, tiles, onTileClick, refreshing, onRefresh) }
         if (landscape) {
-            // Querformat: Höhe ist knapp → Bluetooth-Knopf in eine Spalte rechts neben die Kacheln.
+            // Landscape: height is tight → Bluetooth button in a column to the right of the tiles.
             Row(Modifier.fillMaxSize()) {
                 grid(Modifier.weight(1f).fillMaxHeight())
                 Box(Modifier.fillMaxHeight().padding(top = 20.dp, end = 20.dp)) { topEnd() }
             }
         } else {
-            // Hochformat: Kopfzeile, rechts der Bluetooth-Knopf (links liegt die versteckte Eltern-Ecke).
+            // Portrait: header row with the Bluetooth button on the right (the hidden parent corner is on the left).
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 20.dp), horizontalArrangement = Arrangement.End) {
                     topEnd()
@@ -90,7 +90,7 @@ fun HomeScreen(
     }
 }
 
-/** Kachel-Raster; lange nach unten ziehen → Inhalte/Playlist neu laden. */
+/** Tile grid; pull down far → reload content/playlist. */
 @Composable
 private fun PullableGrid(
     modifier: Modifier,
@@ -119,14 +119,14 @@ private fun PullableGrid(
     }
 }
 
-/** Deutlich länger als üblich (80 dp), damit es nicht beim normalen Scrollen passiert. */
+/** Much longer than usual (80 dp) so it doesn't trigger during normal scrolling. */
 private val PULL_THRESHOLD = 160.dp
 
 @Composable
 private fun TileGrid(tiles: List<Tile>, onTileClick: (ContentItem) -> Unit) {
     val throttle = rememberClickThrottle(1_000)
     if (tiles.isEmpty()) {
-        // Scrollbar, damit Ziehen zum Neuladen auch ohne Kacheln funktioniert.
+        // Scrollable so pull-to-refresh also works without tiles.
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
             Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -170,7 +170,7 @@ private fun CoverTile(tile: Tile, fallbackColor: Color, onClick: () -> Unit) {
             .semantics { contentDescription = tile.item.title },
         contentAlignment = Alignment.Center,
     ) {
-        // Platzhalter (sichtbar solange/falls kein Cover da ist)
+        // Placeholder (visible while/if there is no cover)
         Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(72.dp))
         if (tile.cover != null) {
             AsyncImage(

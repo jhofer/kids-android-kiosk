@@ -23,18 +23,18 @@ data class Settings(
     val maxVolumePercent: Int = 60,
     val sleepTimerMinutes: Int = 0,
     val nightLockEnabled: Boolean = false,
-    /** Minuten seit Mitternacht. */
+    /** Minutes since midnight. */
     val nightStartMinutes: Int = 19 * 60 + 30,
     val nightEndMinutes: Int = 6 * 60 + 30,
-    /** Maximale Hörzeit pro Tag in Minuten (0 = kein Limit). */
+    /** Maximum listening time per day in minutes (0 = no limit). */
     val dailyLimitMinutes: Int = 90,
-    /** Fokus-Modus: Lied gewählt → Bildschirm aus; Zapping → 5 min Sperre. */
+    /** Focus mode: song chosen → screen off; zapping → 5 min lock. */
     val focusMode: Boolean = true,
-    /** Fokus-Modus: so lange muss ein gewähltes Lied laufen, bis der Bildschirm ausgeht. */
+    /** Focus mode: how long a chosen song must play before the screen turns off. */
     val focusChooseSec: Int = 10,
-    /** Fokus-Modus: so lange darf gezappt werden, bis die Sperre greift. */
+    /** Focus mode: how long zapping is allowed before the lock kicks in. */
     val focusZapSec: Int = 60,
-    /** Handy schütteln stoppt die Musik. */
+    /** Shaking the phone stops the music. */
     val shakeToStop: Boolean = true,
 ) {
     val hasPin: Boolean get() = !pinHash.isNullOrEmpty()

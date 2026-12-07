@@ -24,7 +24,7 @@ import ch.kidsplayer.R
 import ch.kidsplayer.ui.theme.Lavender
 
 /**
- * Kindgerechte Fehleranzeige: ein grosser, langsam "atmender" Mond – kein Text, keine Fehlermeldung.
+ * Child-friendly error display: a large, slowly "breathing" moon – no text, no error message.
  */
 @Composable
 fun MusicSleeping(modifier: Modifier = Modifier, iconSize: Dp = 180.dp) {

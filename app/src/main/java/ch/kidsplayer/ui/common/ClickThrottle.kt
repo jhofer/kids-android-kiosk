@@ -5,8 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 
 /**
- * Lässt höchstens einen Klick pro [intervalMs] durch – schützt vor wildem Mehrfachtippen.
- * Die Zeitquelle ist injizierbar, damit die Logik ohne Android testbar ist.
+ * Lets at most one click per [intervalMs] through – protects against wild repeated tapping.
+ * The time source is injectable so the logic can be tested without Android.
  */
 class ClickThrottle(
     private val intervalMs: Long = 700,
@@ -22,7 +22,7 @@ class ClickThrottle(
     }
 }
 
-/** Ein gemeinsamer Throttle pro Bildschirm: verhindert auch schnelles Abwechseln zwischen Buttons. */
+/** One shared throttle per screen: also prevents rapid switching between buttons. */
 @Composable
 fun rememberClickThrottle(intervalMs: Long = 700): ClickThrottle = remember { ClickThrottle(intervalMs) }
 

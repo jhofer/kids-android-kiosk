@@ -29,13 +29,13 @@ private val LimitColor = Color(0xFF8E6BC7)
 private val Thickness = 6.dp
 
 /**
- * Schmale Balken am Bildschirmrand, die sich füllen:
- * - links (blau): bis der Bildschirm beim gewählten Lied ausgeht,
- * - rechts (orange): bis die Zapping-Sperre greift,
- * - unten (lila): verbrauchte Hörzeit des Tageslimits.
- * Ohne laufenden Zähler bzw. ohne Limit unsichtbar. Fangen keine Taps ab.
+ * Narrow bars at the screen edge that fill up:
+ * - left (blue): until the screen turns off for the chosen song,
+ * - right (orange): until the zapping lock kicks in,
+ * - bottom (purple): listening time used of the daily limit.
+ * Invisible without a running counter or without a limit. They don't intercept taps.
  *
- * Etwas Abstand zum Rand: Beim P30 Pro sind die Seiten gebogen, Balken direkt am Rand sieht man nicht.
+ * Some distance from the edge: the P30 Pro has curved sides, bars right at the edge aren't visible.
  */
 @Composable
 fun FocusBars(progress: FocusProgress, limit: Float?) {
@@ -70,7 +70,7 @@ private fun BoxScope.VerticalBar(value: Float?, color: Color, alignment: Alignme
     }
 }
 
-/** Die Zähler springen im Sekundentakt – dazwischen gleichmässig weiterlaufen lassen. */
+/** The counters jump once per second – keep them moving smoothly in between. */
 @Composable
 private fun animated(value: Float): Float {
     val v by animateFloatAsState(value.coerceIn(0f, 1f), tween(1_000, easing = LinearEasing), label = "bar")

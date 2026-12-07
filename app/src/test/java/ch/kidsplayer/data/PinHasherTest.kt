@@ -8,7 +8,7 @@ import org.junit.Test
 
 class PinHasherTest {
 
-    // Wenige Iterationen, damit die Tests schnell sind – die Logik ist identisch.
+    // Few iterations so the tests are fast – the logic is identical.
     private fun hash(pin: String) = PinHasher.hash(pin, iterations = 1_000)
 
     @Test

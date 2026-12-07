@@ -16,22 +16,22 @@ import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 /**
- * Erkennt Schütteln: [peaks] starke Ausschläge (≥ [thresholdG] g) innerhalb von [windowMs].
- * Einzelne Stösse (Handy fällt hin, wird hingelegt) reichen nicht. Ohne Android testbar.
+ * Detects shaking: [peaks] strong spikes (≥ [thresholdG] g) within [windowMs].
+ * Single bumps (phone falls down, is put down) are not enough. Testable without Android.
  */
 class ShakeDetector(
     private val thresholdG: Float = 2.5f,
     private val peaks: Int = 3,
     private val windowMs: Long = 1_500,
-    /** Ein Ausschlag dauert mehrere Messwerte – erst nach dieser Pause zählt der nächste. */
+    /** A spike spans several samples – the next one only counts after this gap. */
     private val minGapMs: Long = 120,
-    /** Nach einem erkannten Schütteln so lange nichts mehr melden. */
+    /** After a detected shake, report nothing for this long. */
     private val cooldownMs: Long = 2_000,
 ) {
     private val times = ArrayDeque<Long>()
     private var lastShake = Long.MIN_VALUE / 2
 
-    /** Beschleunigung in m/s² (inkl. Schwerkraft). `true` = geschüttelt. */
+    /** Acceleration in m/s² (incl. gravity). `true` = shaken. */
     fun onSample(now: Long, x: Float, y: Float, z: Float): Boolean {
         val g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
         if (g < thresholdG || now - lastShake < cooldownMs) return false
@@ -46,11 +46,11 @@ class ShakeDetector(
 }
 
 /**
- * Handy schütteln → Musik stoppt. Der Sensor läuft nur, solange Musik spielt und die Funktion im
- * Elternbereich an ist (Akku).
+ * Shake the phone → music stops. The sensor only runs while music is playing and the feature is
+ * enabled in the parent area (battery).
  *
- * TODO(Gerät): Android 9+ liefert Hintergrund-Apps keine Beschleunigungsdaten. Prüfen, ob das
- *  Schütteln bei ausgeschaltetem Bildschirm (Fokus-Modus) noch ankommt – sonst Foreground-Service.
+ * TODO(device): Android 9+ delivers no accelerometer data to background apps. Check whether shaking
+ *  still gets through with the screen off (focus mode) – otherwise use a foreground service.
  */
 class ShakeToStop(
     context: Context,
@@ -80,7 +80,7 @@ class ShakeToStop(
     override fun onSensorChanged(event: SensorEvent) {
         val v = event.values
         if (detector.onSample(SystemClock.elapsedRealtime(), v[0], v[1], v[2])) {
-            Log.i("ShakeToStop", "Geschüttelt – Musik stoppt")
+            Log.i("ShakeToStop", "Shaken – music stops")
             player.pause()
         }
     }

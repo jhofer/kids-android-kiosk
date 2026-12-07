@@ -7,13 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Geheimnisse / gerätespezifische Werte kommen aus local.properties (nicht eingecheckt).
+// Secrets / device-specific values come from local.properties (not checked in).
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// Reihenfolge: -PKEY=… (z. B. für das öffentliche Release ohne Client-ID), local.properties, Umgebung.
+// Order: -PKEY=… (e.g. for the public release without a client ID), local.properties, environment.
 fun localProp(key: String, default: String = ""): String =
     (findProperty(key) as String? ?: localProps.getProperty(key) ?: System.getenv(key) ?: default).trim()
 
@@ -21,16 +21,16 @@ val spotifyClientId = localProp("SPOTIFY_CLIENT_ID")
 val spotifyRedirectUri = localProp("SPOTIFY_REDIRECT_URI", "kidsplayer://callback")
 val redirect = URI(spotifyRedirectUri)
 
-// Spotify App Remote SDK: das AAR aus libs/spotify-app-remote/ direkt in die App einbinden.
-// (AGP 9 verbietet lokale AARs in Library-Modulen, sobald diese selbst als AAR gebündelt werden.)
-// Fehlt es, wird gegen die Stubs im Modul :libs:spotify-app-remote kompiliert.
+// Spotify App Remote SDK: include the AAR from libs/spotify-app-remote/ directly in the app.
+// (AGP 9 forbids local AARs in library modules as soon as those are bundled as an AAR themselves.)
+// If it is missing, the build compiles against the stubs in module :libs:spotify-app-remote.
 val spotifyRemoteAar: File? = rootProject.file("libs/spotify-app-remote")
     .listFiles { f -> f.name.startsWith("spotify-app-remote") && f.name.endsWith(".aar") }
     ?.maxByOrNull { it.name }
 if (spotifyRemoteAar == null) {
     logger.warn(
-        "WARNUNG: Spotify App Remote AAR fehlt in libs/spotify-app-remote/ – es wird gegen Stubs gebaut. " +
-            "Die App kann so KEINE Musik abspielen. Siehe README, Abschnitt 'Spotify SDK'.",
+        "WARNING: Spotify App Remote AAR missing in libs/spotify-app-remote/ – building against stubs. " +
+            "The app CANNOT play music this way. See README, section 'Spotify SDK (App Remote)'.",
     )
 } else {
     logger.lifecycle("Spotify App Remote SDK: ${spotifyRemoteAar.name}")
@@ -39,7 +39,7 @@ if (spotifyRemoteAar == null) {
 android {
     namespace = "ch.kidsplayer"
     compileSdk {
-        // Compose 1.13 verlangt mindestens API 37.1
+        // Compose 1.13 requires at least API 37.1
         version = release(37) { minorApiLevel = 2 }
     }
 
@@ -54,13 +54,13 @@ android {
         buildConfigField("String", "SPOTIFY_REDIRECT_URI", "\"$spotifyRedirectUri\"")
         buildConfigField("String", "DEFAULT_CONFIG_URL", "\"${localProp("KIDSPLAYER_CONFIG_URL")}\"")
 
-        // Für den Intent-Filter der Spotify-Redirect-Activity (Browser-Fallback der Auth-Lib)
+        // For the intent filter of the Spotify redirect activity (browser fallback of the auth lib)
         manifestPlaceholders["redirectScheme"] = redirect.scheme ?: "kidsplayer"
         manifestPlaceholders["redirectHost"] = redirect.host ?: "callback"
     }
 
-    // Release-Signatur: eigener Keystore aus local.properties/Umgebung, sonst der Debug-Keystore.
-    // Wichtig: Updates im Kiosk gehen nur mit demselben Schlüssel (siehe README, "Updates via USB").
+    // Release signing: own keystore from local.properties/environment, otherwise the debug keystore.
+    // Important: updates in the kiosk only work with the same key (see README, "Updates via USB").
     val releaseStore = localProp("RELEASE_STORE_FILE")
     signingConfigs {
         if (releaseStore.isNotEmpty()) {
@@ -117,10 +117,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    // Spotify: App Remote SDK (lokales AAR, sonst Stubs) + Auth Library (Maven Central)
+    // Spotify: App Remote SDK (local AAR, otherwise stubs) + Auth Library (Maven Central)
     if (spotifyRemoteAar != null) {
         implementation(files(spotifyRemoteAar))
-        // Das App Remote SDK braucht Gson zur Laufzeit (siehe Spotify-Doku).
+        // The App Remote SDK needs Gson at runtime (see Spotify docs).
         implementation(libs.gson)
     } else {
         implementation(project(":libs:spotify-app-remote"))

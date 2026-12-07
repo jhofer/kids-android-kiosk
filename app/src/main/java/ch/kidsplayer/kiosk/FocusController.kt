@@ -25,10 +25,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Setzt [FocusGuard] durch: Lied gewählt → Bildschirm aus, bis es zu Ende ist;
- * zu lange gezappt → Musik aus, Bildschirm aus, 5 min gesperrt.
- * Wird der Bildschirm in dieser Zeit eingeschaltet, zeigt die App nur Schwarz und schaltet ihn
- * nach [RELOCK_MS] wieder aus (Zeit genug für die versteckte Eltern-Ecke).
+ * Enforces [FocusGuard]: song chosen → screen off until it has finished;
+ * zapped for too long → music off, screen off, locked for 5 min.
+ * If the screen is turned on during that time, the app shows only black and turns it off again
+ * after [RELOCK_MS] (enough time for the hidden parents' corner).
  */
 class FocusController(
     private val context: Context,
@@ -36,15 +36,15 @@ class FocusController(
     private val player: MusicPlayer,
     private val kiosk: KioskManager,
     private val enabled: Flow<Boolean>,
-    /** (Lied gewählt nach, Zapping-Sperre nach) in Sekunden. */
+    /** (song chosen after, zapping lock after) in seconds. */
     private val timings: Flow<Pair<Int, Int>>,
 ) {
     private val guard = FocusGuard()
     private var isEnabled = true
     private var relockJob: Job? = null
-    /** Ursprünglicher Bildschirm-Timeout, solange wir ihn verkürzt haben. */
-    /** Dauerhaft gespeichert: wird die App während der Sperre beendet (Update, Absturz), stellt
-     *  der nächste Start die alten Werte wieder her. */
+    /** Original screen timeout while we have shortened it. */
+    /** Persisted: if the app is killed during the lock (update, crash), the next start
+     *  restores the old values. */
     private val prefs = context.getSharedPreferences("focus_saved_settings", Context.MODE_PRIVATE)
     private var savedTimeout: Int?
         get() = prefs.getInt(KEY_TIMEOUT, -1).takeIf { it >= 0 }
@@ -56,14 +56,14 @@ class FocusController(
     private val _state = MutableStateFlow<FocusState>(FocusState.Free)
     val state: StateFlow<FocusState> = _state.asStateFlow()
     private val _progress = MutableStateFlow(FocusProgress())
-    /** Wie nah die automatische Sperre ist – für die Balken am Bildschirmrand. */
+    /** How close the automatic lock is – for the bars at the screen edge. */
     val progress: StateFlow<FocusProgress> = _progress.asStateFlow()
 
-    /** Elternbereich/PIN offen: nichts sperren, Eingaben zählen nicht. */
+    /** Parent area/PIN open: lock nothing, inputs don't count. */
     @Volatile var parentsActive: Boolean = false
         set(value) {
             field = value
-            // Eltern sollen nicht nach 5 s aus dem Elternbereich fliegen.
+            // Parents should not get kicked out of the parent area after 5 s.
             if (value) restoreTimeout() else scheduleRelock()
         }
 
@@ -74,7 +74,7 @@ class FocusController(
     }
 
     fun start() {
-        // Nach Absturz/Neustart: verkürzten Timeout nicht stehen lassen.
+        // After a crash/restart: don't leave the shortened timeout in place.
         restoreTimeout()
         if (kiosk.screenOffTimeout() <= SHORT_TIMEOUT_MS) kiosk.setScreenOffTimeout(DEFAULT_TIMEOUT_MS)
         ContextCompat.registerReceiver(
@@ -107,10 +107,10 @@ class FocusController(
         _progress.value = guard.progress(now)
     }
 
-    /** Darf das Kind gerade etwas starten? (Nicht während der Zapping-Sperre.) */
+    /** May the child start something right now? (Not during the zapping lock.) */
     fun playbackAllowed(): Boolean = _state.value !is FocusState.Penalty
 
-    /** Eltern: Sperre aufheben. */
+    /** Parents: lift the lock. */
     fun release() {
         guard.release()
         _progress.value = FocusProgress()
@@ -137,7 +137,7 @@ class FocusController(
         _progress.value = guard.progress(time)
         if (now == before) return
         _state.value = now
-        Log.i(TAG, "Fokus: $before → $now")
+        Log.i(TAG, "Focus: $before → $now")
         when (now) {
             is FocusState.Chosen -> screenOff()
             is FocusState.Penalty -> {
@@ -151,7 +151,7 @@ class FocusController(
         }
     }
 
-    /** Bildschirm wieder an, obwohl gesperrt → nach kurzer Zeit erneut aus. */
+    /** Screen back on although locked → turn it off again after a short time. */
     private fun scheduleRelock() {
         relockJob?.cancel()
         if (_state.value == FocusState.Free) return
@@ -163,9 +163,9 @@ class FocusController(
 
     private fun screenOff() {
         if (parentsActive) return
-        // Ohne Device Owner bleibt nur der schwarze Bildschirm; das System schaltet dann selbst ab.
+        // Without Device Owner only the black screen remains; the system then turns off by itself.
         if (kiosk.lockScreenNow()) return
-        // Ausweg: System schaltet nach wenigen Sekunden ab (Bildschirm ist bis dahin schwarz).
+        // Fallback: the system turns off after a few seconds (the screen is black until then).
         if (savedTimeout == null) {
             val current = kiosk.screenOffTimeout()
             if (kiosk.setScreenOffTimeout(SHORT_TIMEOUT_MS)) {
@@ -187,7 +187,7 @@ class FocusController(
 
     private companion object {
         const val TAG = "FocusController"
-        /** Zeit bis zum erneuten Ausschalten – länger als die 3 s der Eltern-Ecke. */
+        /** Time until turning off again – longer than the 3 s of the parents' corner. */
         const val RELOCK_MS = 5_000L
         const val SHORT_TIMEOUT_MS = 5_000
         const val DEFAULT_TIMEOUT_MS = 30_000

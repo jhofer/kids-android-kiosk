@@ -1,44 +1,44 @@
 package ch.kidsplayer.player
 
-/** Was gerade läuft – unabhängig vom Spotify-SDK, damit [FocusGuard] ohne Android testbar ist. */
+/** What is currently playing – independent of the Spotify SDK so [FocusGuard] is testable without Android. */
 data class PlaybackSnapshot(
     val trackUri: String?,
     val playing: Boolean,
-    /** Position laut letztem Player-Ereignis … */
+    /** Position according to the last player event … */
     val positionMs: Long = 0,
-    /** … und wann (elapsedRealtime) dieses Ereignis kam. */
+    /** … and when (elapsedRealtime) that event arrived. */
     val positionAtMs: Long = 0,
 )
 
 sealed interface FocusState {
-    /** Kind darf wählen. */
+    /** Child may choose. */
     data object Free : FocusState
 
-    /** Lied ist gewählt: Bildschirm aus, bis es zu Ende ist. */
+    /** Song is chosen: screen off until it ends. */
     data class Chosen(val trackUri: String) : FocusState
 
-    /** Zu lange gezappt: Musik aus, alles gesperrt bis [untilMs]. */
+    /** Zapped for too long: music off, everything locked until [untilMs]. */
     data class Penalty(val untilMs: Long) : FocusState
 }
 
 /**
- * Wie weit die beiden Sperren schon "geladen" sind (0..1), `null` = läuft gerade nicht.
- * [choose]: gewähltes Lied → Bildschirm aus; [zap]: Zapping → 5-min-Sperre.
+ * How far both locks are already "charged" (0..1), `null` = not currently running.
+ * [choose]: chosen song → screen off; [zap]: zapping → 5-min lock.
  */
 data class FocusProgress(val choose: Float? = null, val zap: Float? = null)
 
 /**
- * Gegen Zapping und "am Bildschirm kleben":
- * - Läuft ein vom Kind gestartetes Lied [chooseMs] ohne Wechsel → [FocusState.Chosen] bis das Lied
- *   endet (anderes Lied, Neustart/Wiederholung, Pause/Stopp ≥ [endPauseMs]). Lieder, die danach
- *   von selbst weiterlaufen (Album), sperren nicht erneut – sonst bliebe das ganze Album schwarz.
- *   Erst eine neue Wahl des Kindes sperrt wieder.
- * - Wählt das Kind [zapLimitMs] lang immer wieder etwas anderes, ohne dass ein Lied gewählt wird
- *   → [FocusState.Penalty] für [penaltyMs]. Eine Zapping-Phase endet, wenn [zapIdleMs] lang nichts
- *   angetippt wurde.
+ * Against zapping and "staring at the screen":
+ * - If a song started by the child plays for [chooseMs] without change → [FocusState.Chosen] until the
+ *   song ends (different song, restart/repeat, pause/stop ≥ [endPauseMs]). Songs that continue on
+ *   their own afterwards (album) do not lock again – otherwise the whole album would stay black.
+ *   Only a new choice by the child locks again.
+ * - If the child keeps choosing something else for [zapLimitMs] without a song being chosen
+ *   → [FocusState.Penalty] for [penaltyMs]. A zapping phase ends when nothing has been tapped
+ *   for [zapIdleMs].
  */
 class FocusGuard(
-    /** Im Elternbereich einstellbar. */
+    /** Adjustable in the parent area. */
     var chooseMs: Long = 10_000,
     var zapLimitMs: Long = 60_000,
     private val zapIdleMs: Long = 30_000,
@@ -54,10 +54,10 @@ class FocusGuard(
     private var pausedSince: Long? = null
     private var zapStart: Long? = null
     private var lastAction = 0L
-    /** Kind hat seit der letzten Sperre selbst etwas gestartet. */
+    /** Child has started something itself since the last lock. */
     private var armed = false
 
-    /** Kind hat etwas angetippt (Kachel, Play/Pause, Vor, Zurück). */
+    /** Child tapped something (tile, play/pause, next, previous). */
     fun onKidAction(now: Long) {
         if (state != FocusState.Free) return
         armed = true
@@ -65,7 +65,7 @@ class FocusGuard(
         lastAction = now
     }
 
-    /** Eltern: Sperre sofort aufheben. */
+    /** Parents: lift the lock immediately. */
     fun release() {
         state = FocusState.Free
         candidateUri = null
@@ -76,7 +76,7 @@ class FocusGuard(
 
     fun update(now: Long, snap: PlaybackSnapshot): FocusState {
         val estimate = if (snap.playing) snap.positionMs + (now - snap.positionAtMs).coerceAtLeast(0) else snap.positionMs
-        // Neustart (Zurück-Taste, Wiederholung): Position springt deutlich zurück. Pausen zählen nicht.
+        // Restart (previous button, repeat): position jumps back significantly. Pauses don't count.
         val restarted = snap.playing && snap.trackUri == candidateUri && estimate + 3_000 < lastEstimate
         if (snap.playing) lastEstimate = estimate
         pausedSince = if (snap.playing) null else (pausedSince ?: now)
@@ -113,7 +113,7 @@ class FocusGuard(
         return state
     }
 
-    /** Fortschritt bis zur nächsten automatischen Sperre (für die Balken am Bildschirmrand). */
+    /** Progress towards the next automatic lock (for the bars at the screen edge). */
     fun progress(now: Long): FocusProgress {
         if (state != FocusState.Free) return FocusProgress()
         val choose = if (armed && candidateUri != null) fraction(now - candidateSince, chooseMs) else null

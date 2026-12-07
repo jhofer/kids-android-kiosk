@@ -2,13 +2,13 @@ package com.spotify.android.appremote.api;
 
 import android.content.Context;
 
-/** STUB – siehe libs/spotify-app-remote/build.gradle.kts */
+/** STUB – see libs/spotify-app-remote/build.gradle.kts */
 public class SpotifyAppRemote {
     private SpotifyAppRemote() {}
 
     public static void connect(Context context, ConnectionParams params, Connector.ConnectionListener listener) {
         listener.onFailure(new UnsupportedOperationException(
-                "Spotify App Remote SDK fehlt (Stub-Build). AAR in libs/spotify-app-remote ablegen."));
+                "Spotify App Remote SDK missing (stub build). Put the AAR in libs/spotify-app-remote."));
     }
 
     public static void disconnect(SpotifyAppRemote remote) {}

@@ -12,12 +12,12 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Speichert Cover-Bilder dauerhaft im App-Speicher (nicht im löschbaren Cache-Verzeichnis),
- * damit die Übersicht auch ohne WLAN vollständig ist.
+ * Stores cover images permanently in app storage (not in the clearable cache directory)
+ * so the overview is complete even without Wi-Fi.
  */
 class CoverCache(private val dir: File) {
 
-    /** Zählt hoch, wenn neue Dateien da sind – die UI kann darauf reagieren. */
+    /** Counts up when new files are available – the UI can react to it. */
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
 
@@ -27,7 +27,7 @@ class CoverCache(private val dir: File) {
 
     fun fileFor(url: String): File = File(dir, sha1(url) + ".img")
 
-    /** Lokale Datei, falls vorhanden – sonst die URL (Coil lädt dann aus dem Netz). */
+    /** Local file if present – otherwise the URL (Coil then loads it from the network). */
     fun modelFor(url: String?): Any? {
         if (url == null) return null
         val f = fileFor(url)
@@ -43,10 +43,10 @@ class CoverCache(private val dir: File) {
                 download(url, target)
                 changed = true
             } catch (e: IOException) {
-                Log.w("CoverCache", "Cover nicht geladen: $url", e)
+                Log.w("CoverCache", "Cover not loaded: $url", e)
             }
         }
-        // Alte Cover entfernen, die in der aktuellen Config nicht mehr vorkommen.
+        // Remove old covers that no longer appear in the current config.
         val keep = urls.map { fileFor(it).name }.toSet()
         dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         if (changed) _version.value++
@@ -61,7 +61,7 @@ class CoverCache(private val dir: File) {
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
             val tmp = File(dir, target.name + ".part")
             conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            if (!tmp.renameTo(target)) throw IOException("rename fehlgeschlagen")
+            if (!tmp.renameTo(target)) throw IOException("rename failed")
         } finally {
             conn.disconnect()
         }

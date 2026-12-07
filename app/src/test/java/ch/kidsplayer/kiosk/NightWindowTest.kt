@@ -15,17 +15,17 @@ class NightWindowTest {
     fun `window over midnight`() {
         val w = NightWindow(m(19, 30), m(6, 30))
         assertFalse(w.isActive(m(19, 29)))
-        assertTrue(w.isActive(m(19, 30)))   // Start inklusive
+        assertTrue(w.isActive(m(19, 30)))   // start inclusive
         assertTrue(w.isActive(m(23, 59)))
         assertTrue(w.isActive(m(0, 0)))
         assertTrue(w.isActive(m(6, 29)))
-        assertFalse(w.isActive(m(6, 30)))   // Ende exklusive
+        assertFalse(w.isActive(m(6, 30)))   // end exclusive
         assertFalse(w.isActive(m(12)))
     }
 
     @Test
     fun `window within same day`() {
-        val w = NightWindow(m(13), m(15))   // Mittagsschlaf
+        val w = NightWindow(m(13), m(15))   // afternoon nap
         assertFalse(w.isActive(m(12, 59)))
         assertTrue(w.isActive(m(13)))
         assertTrue(w.isActive(m(14, 59)))
@@ -57,8 +57,8 @@ class NightWindowTest {
     @Test
     fun `minutes until change`() {
         val w = NightWindow(m(19, 30), m(6, 30))
-        assertEquals(30, w.minutesUntilChange(m(19)))       // bis Start
-        assertEquals(m(11), w.minutesUntilChange(m(19, 30))) // bis Ende (06:30)
+        assertEquals(30, w.minutesUntilChange(m(19)))       // until start
+        assertEquals(m(11), w.minutesUntilChange(m(19, 30))) // until end (06:30)
         assertEquals(m(6, 30), w.minutesUntilChange(0))
         assertEquals(NightWindow.DAY, NightWindow(5, 5).minutesUntilChange(100))
     }

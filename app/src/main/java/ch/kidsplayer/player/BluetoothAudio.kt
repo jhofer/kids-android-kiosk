@@ -35,24 +35,24 @@ data class BtAudioDevice(
 )
 
 data class BtState(
-    /** Gerät hat Bluetooth. */
+    /** Device has Bluetooth. */
     val available: Boolean = false,
     val enabled: Boolean = false,
-    /** Android 12+: BLUETOOTH_CONNECT fehlt (Device Owner gewährt sie automatisch). */
+    /** Android 12+: BLUETOOTH_CONNECT is missing (Device Owner grants it automatically). */
     val permissionMissing: Boolean = false,
-    /** Gekoppelte Audio-Geräte (Kopfhörer, Lautsprecher). */
+    /** Paired audio devices (headphones, speakers). */
     val devices: List<BtAudioDevice> = emptyList(),
-    /** Adresse des Geräts, zu dem gerade verbunden wird. */
+    /** Address of the device currently being connected. */
     val connecting: String? = null,
 ) {
     val connectedDevice: BtAudioDevice? get() = devices.firstOrNull { it.connected }
 }
 
-/** Ordnet die Bluetooth-Geräteklasse einem Symbol zu (reine Funktion, testbar). */
+/** Maps the Bluetooth device class to an icon (pure function, testable). */
 fun audioKindFor(majorClass: Int?, deviceClass: Int?, hasAudioSink: Boolean = false): AudioDeviceKind? {
-    if (majorClass == null) return AudioDeviceKind.OTHER // Klasse unbekannt → trotzdem anbieten
+    if (majorClass == null) return AudioDeviceKind.OTHER // class unknown → offer it anyway
     if (majorClass != BluetoothClass.Device.Major.AUDIO_VIDEO) {
-        // Manche Kopfhörer (z. B. über BLE gekoppelt) melden keine Audio-Klasse, bieten aber A2DP an.
+        // Some headphones (e.g. paired via BLE) report no audio class but do offer A2DP.
         return if (hasAudioSink) AudioDeviceKind.OTHER else null
     }
     return when (deviceClass) {
@@ -70,14 +70,14 @@ fun audioKindFor(majorClass: Int?, deviceClass: Int?, hasAudioSink: Boolean = fa
 }
 
 /**
- * Verbindet Musik-Ausgabe mit bereits gekoppelten Bluetooth-Geräten (A2DP) – für die Kinder ohne PIN.
- * Koppeln neuer Geräte bleibt Sache der Eltern (System-Einstellungen).
+ * Connects music output to already paired Bluetooth devices (A2DP) – for the kids, without a PIN.
+ * Pairing new devices remains up to the parents (system settings).
  *
- * Android bietet Apps kein öffentliches "verbinde dieses A2DP-Gerät" an; genutzt wird die versteckte
- * Methode BluetoothA2dp.connect() per Reflection. Auf Android 10 (P30 Pro) ist sie freigegeben,
- * ab Android 11+ ist sie zunehmend gesperrt – dann schlägt connect() fehl (siehe [connectSupported]).
+ * Android offers apps no public "connect this A2DP device" API; the hidden method
+ * BluetoothA2dp.connect() is used via reflection. On Android 10 (P30 Pro) it is allowed,
+ * from Android 11+ it is increasingly blocked – then connect() fails (see [connectSupported]).
  */
-@SuppressLint("MissingPermission") // geprüft über hasConnectPermission()
+@SuppressLint("MissingPermission") // checked via hasConnectPermission()
 class BluetoothAudio(private val context: Context, private val scope: CoroutineScope) {
 
     private val adapter: BluetoothAdapter? =
@@ -158,13 +158,13 @@ class BluetoothAudio(private val context: Context, private val scope: CoroutineS
             val cls = d.bluetoothClass
             val sink = runCatching { d.uuids.orEmpty().any { it.uuid == A2DP_SINK } }.getOrDefault(false)
             val kind = audioKindFor(cls?.majorDeviceClass, cls?.deviceClass, sink) ?: return@mapNotNull null
-            Log.d(TAG, "Gekoppelt: ${d.name} class=${cls?.deviceClass?.let(Integer::toHexString)} sink=$sink → $kind")
+            Log.d(TAG, "Paired: ${d.name} class=${cls?.deviceClass?.let(Integer::toHexString)} sink=$sink → $kind")
             BtAudioDevice(d.address, d.name ?: d.address, kind, d.address in connected)
         }.sortedBy { it.name.lowercase() }
         _state.update { it.copy(enabled = a.isEnabled, permissionMissing = false, devices = devices) }
     }
 
-    /** Mit einem gekoppelten Gerät verbinden; schaltet Bluetooth bei Bedarf ein. */
+    /** Connects to a paired device; turns Bluetooth on if needed. */
     fun connect(address: String) {
         val a = adapter ?: return
         if (!hasConnectPermission()) return
@@ -173,22 +173,22 @@ class BluetoothAudio(private val context: Context, private val scope: CoroutineS
         timeoutJob?.cancel()
         timeoutJob = scope.launch {
             delay(CONNECT_TIMEOUT_MS)
-            Log.w(TAG, "Verbinden mit $address: Zeitüberschreitung")
+            Log.w(TAG, "Connecting to $address: timed out")
             finishConnecting()
         }
         if (!a.isEnabled) {
-            // Bis Android 12 für alle Apps erlaubt, danach nur noch für Device Owner.
+            // Allowed for all apps up to Android 12, afterwards only for Device Owner.
             @Suppress("DEPRECATION")
             if (!a.enable()) {
-                Log.w(TAG, "Bluetooth konnte nicht eingeschaltet werden")
+                Log.w(TAG, "Bluetooth could not be turned on")
                 finishConnecting()
             }
-            return // weiter in ACTION_STATE_CHANGED → STATE_ON
+            return // continues in ACTION_STATE_CHANGED → STATE_ON
         }
         if (a2dp == null) ensureProxy() else connectNow(address)
     }
 
-    /** Zurück auf den Handy-Lautsprecher: alle A2DP-Verbindungen trennen. */
+    /** Back to the phone speaker: disconnect all A2DP connections. */
     fun disconnectAll() {
         val p = a2dp ?: return
         pendingAddress = null
@@ -201,7 +201,7 @@ class BluetoothAudio(private val context: Context, private val scope: CoroutineS
         val a = adapter ?: return
         pendingAddress = null
         val device = runCatching { a.getRemoteDevice(address) }.getOrNull() ?: return finishConnecting()
-        // Nur ein Musik-Ausgang gleichzeitig: andere zuerst trennen.
+        // Only one music output at a time: disconnect the others first.
         runCatching { p.connectedDevices }.getOrDefault(emptyList())
             .filter { it.address != address }
             .forEach { invoke(p, "disconnect", it) }
@@ -223,11 +223,11 @@ class BluetoothAudio(private val context: Context, private val scope: CoroutineS
         val m = BluetoothA2dp::class.java.getMethod(method, BluetoothDevice::class.java)
         (m.invoke(proxy, device) as? Boolean) ?: true
     } catch (e: ReflectiveOperationException) {
-        // TODO(Gerät): Ab Android 11+ ggf. gesperrt – dann bleibt nur Koppeln/Verbinden über die Einstellungen.
-        Log.w(TAG, "BluetoothA2dp.$method nicht verfügbar", e)
+        // TODO(device): Possibly blocked from Android 11+ – then only pairing/connecting via settings remains.
+        Log.w(TAG, "BluetoothA2dp.$method not available", e)
         false
     } catch (e: SecurityException) {
-        Log.w(TAG, "BluetoothA2dp.$method verweigert", e)
+        Log.w(TAG, "BluetoothA2dp.$method denied", e)
         false
     }
 

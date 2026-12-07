@@ -8,8 +8,8 @@ import android.util.Log
 import ch.kidsplayer.MainActivity
 
 /**
- * Nach einem Update (`adb install -r`) beendet Android die App, und vorne stünde der System-Launcher.
- * Als Device Owner darf KidsPlayer sich aus dem Hintergrund wieder starten → Kiosk ist sofort zurück.
+ * After an update (`adb install -r`) Android kills the app, and the system launcher would be in front.
+ * As Device Owner, KidsPlayer may restart itself from the background → the kiosk is back immediately.
  */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -20,6 +20,6 @@ class UpdateReceiver : BroadcastReceiver() {
             context.startActivity(
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-        }.onFailure { Log.w("UpdateReceiver", "Neustart nach Update fehlgeschlagen", it) }
+        }.onFailure { Log.w("UpdateReceiver", "Restart after update failed", it) }
     }
 }

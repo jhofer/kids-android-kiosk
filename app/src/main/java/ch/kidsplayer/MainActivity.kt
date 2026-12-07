@@ -70,14 +70,14 @@ class MainActivity : ComponentActivity() {
         requestBluetoothPermissionIfNeeded()
         setContent {
             KidsPlayerTheme {
-                // Zurück-Taste führt nie aus der App heraus, höchstens zur Übersicht.
+                // The back button never leaves the app; at most it returns to the overview.
                 BackHandler { vm.goHome() }
                 KidsPlayerRoot(vm)
             }
         }
     }
 
-    /** Android 12+ ohne Device Owner: einmal nach der Bluetooth-Berechtigung fragen. */
+    /** Android 12+ without Device Owner: ask once for the Bluetooth permission. */
     private val btPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { container.bluetooth.start() }
 
@@ -95,8 +95,8 @@ class MainActivity : ComponentActivity() {
                 .onFailure { vm.showParentMessage("Bluetooth-Einstellungen konnten nicht geöffnet werden.") }
         }
         if (container.kiosk.isLockTaskActive) {
-            // Im Kiosk sind fremde Apps gesperrt: kurz verlassen. Zurück in KidsPlayer → onResume
-            // startet den Kiosk wieder (kein Wartungsmodus nötig).
+            // Other apps are blocked in the kiosk: leave it briefly. Back in KidsPlayer → onResume
+            // restarts the kiosk (no maintenance mode needed).
             container.kiosk.pauseBriefly(this)
             handler.postDelayed({ open() }, 300)
         } else {
@@ -107,16 +107,16 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         handler.removeCallbacks(reclaimForeground)
-        // Kiosk (Lock-Task) betreten, falls Device Owner und nicht im Wartungsmodus.
+        // Enter the kiosk (lock task) if Device Owner and not in maintenance mode.
         container.kiosk.enterIfPossible(this)
         container.bluetooth.refresh()
     }
 
     override fun onStop() {
         super.onStop()
-        // Im Kiosk darf Spotify (Lock-Task-Paket) zwar starten, aber seine Oberfläche soll nicht
-        // vor dem Kind stehen bleiben: KidsPlayer kurz danach wieder nach vorne holen.
-        // Nicht bei ausgeschaltetem Bildschirm und nicht während der Spotify-Autorisierung.
+        // In the kiosk Spotify (a lock task package) may start, but its UI should not stay in
+        // front of the child: bring KidsPlayer back to the front shortly afterwards.
+        // Not while the screen is off and not during Spotify authorization.
         val power = getSystemService(POWER_SERVICE) as PowerManager
         if (container.kiosk.isLockTaskActive && power.isInteractive && !authInProgress && !isFinishing) {
             handler.postDelayed(reclaimForeground, 1_500)
@@ -124,8 +124,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private val reclaimForeground = Runnable {
-        // TODO: Auf echtem Gerät prüfen, ob Spotify beim Verbinden seine UI zeigt und ob das
-        //  Zurückholen (Background-Activity-Start als Device Owner) auf allen Android-Versionen klappt.
+        // TODO: Check on a real device whether Spotify shows its UI when connecting and whether
+        //  bringing the app back (background activity start as Device Owner) works on all Android versions.
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 

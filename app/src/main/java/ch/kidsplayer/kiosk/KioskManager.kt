@@ -16,12 +16,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Kiosk-Modus über Device-Owner-Rechte:
- * - nur KidsPlayer und Spotify dürfen im Lock-Task laufen
- * - keine Benachrichtigungen, kein Home/Übersicht-Button, Statusleiste und Keyguard aus
- * - KidsPlayer ist fest als Startbildschirm (HOME) gesetzt
+ * Kiosk mode via Device Owner rights:
+ * - only KidsPlayer and Spotify may run in lock task
+ * - no notifications, no Home/Overview button, status bar and keyguard off
+ * - KidsPlayer is pinned as the home screen (HOME)
  *
- * Ohne Device-Owner läuft die App normal; der Elternbereich zeigt dann einen Hinweis.
+ * Without Device Owner the app runs normally; the parent area then shows a notice.
  */
 class KioskManager(context: Context, private val homeActivity: Class<out Activity>) {
 
@@ -31,7 +31,7 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
     private val admin: ComponentName = AdminReceiver.component(appContext)
     private val pkg: String = appContext.packageName
 
-    /** Vom Elternbereich pausiert (Wartung). Gilt bis zum nächsten Neustart der App/des Geräts. */
+    /** Paused from the parent area (maintenance). Lasts until the next app/device restart. */
     @Volatile
     var maintenance: Boolean = false
         private set
@@ -51,34 +51,34 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
         )
     }
 
-    /** Setzt alle Device-Owner-Richtlinien. Idempotent; ohne Device-Owner ein No-op. */
+    /** Applies all Device Owner policies. Idempotent; a no-op without Device Owner. */
     fun applyPolicies() {
         if (!isDeviceOwner) return
         runCatching {
             dpm.setLockTaskPackages(admin, arrayOf(pkg, SPOTIFY_PACKAGE))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                // NONE = kein Home, keine Übersicht, keine Benachrichtigungen, keine Systeminfos,
-                // kein Power-Menü (Ausschalten nur über langes Drücken → Neustart).
+                // NONE = no Home, no Overview, no notifications, no system info,
+                // no power menu (switching off only via long press → restart).
                 dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
             }
             dpm.setStatusBarDisabled(admin, true)
-            // Funktioniert nur, wenn keine Displaysperre (PIN/Muster) eingerichtet ist.
+            // Only works if no screen lock (PIN/pattern) is set up.
             dpm.setKeyguardDisabled(admin, true)
-            // Abgesicherter Modus würde den Kiosk umgehen.
+            // Safe mode would bypass the kiosk.
             dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
             setAsPersistentHome()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // Bluetooth-Knopf der Kinder: Berechtigung ohne Rückfrage erteilen.
+                // The kids' Bluetooth button: grant the permission without prompting.
                 dpm.setPermissionGrantState(
                     admin, pkg, android.Manifest.permission.BLUETOOTH_CONNECT,
                     DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
                 )
             }
-        }.onFailure { Log.e(TAG, "Kiosk-Richtlinien konnten nicht gesetzt werden", it) }
+        }.onFailure { Log.e(TAG, "Could not apply kiosk policies", it) }
         refreshStatus()
     }
 
-    /** Beim Start/Resume der Activity aufrufen. */
+    /** Call on start/resume of the activity. */
     fun enterIfPossible(activity: Activity) {
         if (!isDeviceOwner) {
             refreshStatus()
@@ -87,13 +87,13 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
         if (!maintenance) {
             applyPolicies()
             if (dpm.isLockTaskPermitted(pkg) && !isLockTaskActive) {
-                runCatching { activity.startLockTask() }.onFailure { Log.e(TAG, "startLockTask fehlgeschlagen", it) }
+                runCatching { activity.startLockTask() }.onFailure { Log.e(TAG, "startLockTask failed", it) }
             }
         }
         refreshStatus()
     }
 
-    /** Kiosk für Wartung beenden: Lock-Task aus, Statusleiste wieder an. */
+    /** Stops the kiosk for maintenance: lock task off, status bar back on. */
     fun stopForMaintenance(activity: Activity) {
         maintenance = true
         runCatching { activity.stopLockTask() }
@@ -102,38 +102,38 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
     }
 
     /**
-     * Lock-Task nur kurz verlassen (z. B. für die Bluetooth-Einstellungen), ohne Wartungsmodus:
-     * beim nächsten onResume von KidsPlayer ist der Kiosk automatisch wieder aktiv.
+     * Leaves lock task only briefly (e.g. for the Bluetooth settings), without maintenance mode:
+     * on the next onResume of KidsPlayer the kiosk is active again automatically.
      */
     fun pauseBriefly(activity: Activity) {
-        runCatching { activity.stopLockTask() }.onFailure { Log.w(TAG, "stopLockTask fehlgeschlagen", it) }
+        runCatching { activity.stopLockTask() }.onFailure { Log.w(TAG, "stopLockTask failed", it) }
         refreshStatus()
     }
 
-    /** Bildschirm sofort ausschalten (wie Ein/Aus-Taste). Ohne Displaysperre geht kein Code verloren. */
+    /** Turns the screen off immediately (like the power button). Without a screen lock no code is required. */
     fun lockScreenNow(): Boolean = runCatching { dpm.lockNow(); true }
-        .onFailure { Log.w(TAG, "lockNow nicht erlaubt", it) }
+        .onFailure { Log.w(TAG, "lockNow not allowed", it) }
         .getOrDefault(false)
 
     /**
-     * Bildschirm-Timeout setzen (Device Owner, ab Android 9, ohne extra Policy). Ausweg, wenn
-     * [lockScreenNow] nicht erlaubt ist (force-lock fehlt, weil Device Owner vor dem Update gesetzt wurde).
+     * Sets the screen timeout (Device Owner, Android 9+, no extra policy). Fallback when
+     * [lockScreenNow] is not allowed (force-lock missing because Device Owner was set before the update).
      */
     fun setScreenOffTimeout(ms: Int): Boolean {
         if (!isDeviceOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         return runCatching {
             dpm.setSystemSetting(admin, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, ms.toString())
             true
-        }.onFailure { Log.w(TAG, "Bildschirm-Timeout nicht gesetzt", it) }.getOrDefault(false)
+        }.onFailure { Log.w(TAG, "Screen timeout not set", it) }.getOrDefault(false)
     }
 
-    /** „Beim Laden aktiv lassen“ (Entwickleroption) – hält den Bildschirm sonst am Kabel wach. */
+    /** „Beim Laden aktiv lassen“ ("Stay awake", developer option) – otherwise keeps the screen on when plugged in. */
     fun setStayOnWhilePluggedIn(value: Int): Boolean {
         if (!isDeviceOwner) return false
         return runCatching {
             dpm.setGlobalSetting(admin, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, value.toString())
             true
-        }.onFailure { Log.w(TAG, "stay_on_while_plugged_in nicht gesetzt", it) }.getOrDefault(false)
+        }.onFailure { Log.w(TAG, "stay_on_while_plugged_in not set", it) }.getOrDefault(false)
     }
 
     fun stayOnWhilePluggedIn(): Int = runCatching {
@@ -150,8 +150,8 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
     }
 
     /**
-     * Notausgang: alle Richtlinien zurücknehmen und Device-Owner-Status abgeben.
-     * Danach ist KidsPlayer eine normale App und kann deinstalliert werden.
+     * Emergency exit: revoke all policies and give up Device Owner status.
+     * Afterwards KidsPlayer is a normal app and can be uninstalled.
      */
     fun removeDeviceOwner(activity: Activity) {
         if (!isDeviceOwner) return
@@ -163,7 +163,7 @@ class KioskManager(context: Context, private val homeActivity: Class<out Activit
             dpm.clearPackagePersistentPreferredActivities(admin, pkg)
             @Suppress("DEPRECATION")
             dpm.clearDeviceOwnerApp(pkg)
-        }.onFailure { Log.e(TAG, "Device Owner konnte nicht entfernt werden", it) }
+        }.onFailure { Log.e(TAG, "Could not remove Device Owner", it) }
         refreshStatus()
     }
 

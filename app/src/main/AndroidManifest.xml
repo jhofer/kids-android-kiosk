@@ -4,12 +4,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Bluetooth: gekoppelte Kopfhörer/Lautsprecher verbinden (Kinder-Knopf). -->
+    <!-- Bluetooth: connect paired headphones/speakers (kids' button). -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- Paket-Sichtbarkeit (Android 11+): Spotify-App muss gefunden werden. -->
+    <!-- Package visibility (Android 11+): the Spotify app must be discoverable. -->
     <queries>
         <package android:name="com.spotify.music" />
     </queries>
@@ -36,7 +36,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Als Startbildschirm (Launcher) wählbar: Home-Taste führt immer zurück zu KidsPlayer. -->
+            <!-- Selectable as home screen (launcher): the Home button always leads back to KidsPlayer. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -58,7 +58,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- Nach einem Update per USB sofort wieder in den Kiosk. -->
+        <!-- After an update via USB, go straight back into the kiosk. -->
         <receiver
             android:name=".kiosk.UpdateReceiver"
             android:exported="false">
@@ -68,8 +68,8 @@
         </receiver>
 
         <!--
-            Browser-Fallback der Spotify Auth Library: Redirect-URI (aus local.properties) muss hier landen.
-            Die Activity kommt aus der Auth-AAR; wir ergänzen nur den Intent-Filter.
+            Browser fallback of the Spotify Auth Library: the redirect URI (from local.properties) must land here.
+            The activity comes from the auth AAR; we only add the intent filter.
         -->
         <activity
             android:name="com.spotify.sdk.android.auth.browser.RedirectUriReceiverActivity"

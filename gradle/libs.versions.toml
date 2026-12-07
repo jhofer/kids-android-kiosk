@@ -1,5 +1,5 @@
 [versions]
-# Stand 2026-12: jeweils letzte stabile Version laut Maven Central / Google Maven
+# As of 2026-12: latest stable version each, according to Maven Central / Google Maven
 agp = "9.5.3"
 kotlin = "2.5.0"
 coreKtx = "1.19.1"

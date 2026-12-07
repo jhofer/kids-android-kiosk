@@ -3,13 +3,13 @@ package ch.kidsplayer.kiosk
 import java.time.LocalTime
 
 /**
- * Zeitfenster für die Nachtsperre in Minuten seit Mitternacht.
- * Fenster über Mitternacht (z. B. 19:30–06:30) werden unterstützt; Start == Ende bedeutet "aus".
- * Start ist inklusive, Ende exklusive.
+ * Time window for the night lock in minutes since midnight.
+ * Windows across midnight (e.g. 19:30–06:30) are supported; start == end means "off".
+ * Start is inclusive, end exclusive.
  */
 data class NightWindow(val startMinutes: Int, val endMinutes: Int) {
     init {
-        require(startMinutes in 0 until DAY && endMinutes in 0 until DAY) { "Minuten müssen in 0..1439 liegen" }
+        require(startMinutes in 0 until DAY && endMinutes in 0 until DAY) { "Minutes must be in 0..1439" }
     }
 
     fun isActive(minuteOfDay: Int): Boolean {
@@ -23,7 +23,7 @@ data class NightWindow(val startMinutes: Int, val endMinutes: Int) {
 
     fun isActive(time: LocalTime): Boolean = isActive(time.hour * 60 + time.minute)
 
-    /** Minuten bis zum nächsten Wechsel (aktiv ↔ inaktiv) – für effizientes Neuprüfen. */
+    /** Minutes until the next change (active ↔ inactive) – for efficient rechecking. */
     fun minutesUntilChange(minuteOfDay: Int): Int {
         if (startMinutes == endMinutes) return DAY
         val m = minuteOfDay.mod(DAY)
@@ -36,7 +36,7 @@ data class NightWindow(val startMinutes: Int, val endMinutes: Int) {
 
         fun format(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 
-        /** "HH:MM" → Minuten, null bei ungültiger Eingabe. */
+        /** "HH:MM" → minutes, null on invalid input. */
         fun parse(text: String): Int? {
             val m = Regex("^(\\d{1,2}):(\\d{2})$").matchEntire(text.trim()) ?: return null
             val h = m.groupValues[1].toInt()

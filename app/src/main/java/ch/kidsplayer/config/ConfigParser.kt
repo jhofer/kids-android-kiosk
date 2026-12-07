@@ -4,9 +4,9 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * Liest und validiert die Eltern-Konfiguration.
- * Ungültige Einträge werden verworfen statt die ganze Datei abzulehnen –
- * ein Tippfehler bei einem Album soll nicht die ganze App leer machen.
+ * Reads and validates the parents' configuration.
+ * Invalid entries are dropped instead of rejecting the whole file –
+ * a typo in one album should not leave the whole app empty.
  */
 object ConfigParser {
 
@@ -39,7 +39,7 @@ object ConfigParser {
         }
         val seen = HashSet<String>()
         val valid = raw.items.mapNotNull { normalize(it) }.filter { seen.add(it.id) }
-        // Playlist-Links auf die kanonische URI bringen; ungültige zählen als übersprungen.
+        // Normalize playlist links to the canonical URI; invalid ones count as skipped.
         val playlists = raw.playlistAlbums.mapNotNull { SpotifyLinks.playlistId(it) }
             .map { "spotify:playlist:$it" }.distinct()
         val skipped = raw.items.size - valid.size + raw.playlistAlbums.count { SpotifyLinks.playlistId(it) == null }

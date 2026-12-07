@@ -19,15 +19,15 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** HTTP-Fehler der Web API (401 nach Refresh, 403, 404, 429 …). */
+/** HTTP error of the Web API (401 after refresh, 403, 404, 429 …). */
 class WebApiException(val status: Int, message: String) : IOException(message)
 
-/** Kein (gültiges) Login vorhanden – Eltern müssen Spotify im Elternbereich autorisieren. */
+/** No (valid) login available – parents must authorize Spotify in the parent area. */
 class NotAuthorizedException : IOException("Spotify nicht autorisiert")
 
 /**
- * Minimaler Client für die Spotify Web API. Das Access-Token stammt aus dem PKCE-Login
- * ([SpotifyAuth]); abgelaufene Tokens werden mit dem Refresh-Token ohne Client-Secret erneuert.
+ * Minimal client for the Spotify Web API. The access token comes from the PKCE login
+ * ([SpotifyAuth]); expired tokens are renewed with the refresh token, without a client secret.
  */
 class SpotifyWebApi(
     private val tokens: SpotifyTokenStore,
@@ -40,7 +40,7 @@ class SpotifyWebApi(
     override suspend fun albumsOf(playlistId: String): List<ContentItem> {
         val pages = ArrayList<List<ContentItem>>()
         var url: String? = PlaylistAlbums.firstPageUrl(playlistId)
-        // Obergrenze gegen Endlosschleifen: 40 Seiten à 50 = 2000 Lieder.
+        // Upper bound against endless loops: 40 pages of 50 = 2000 songs.
         while (url != null && pages.size < 40) {
             val page = PlaylistAlbums.parsePage(get(url))
             pages += page.albums
@@ -52,7 +52,7 @@ class SpotifyWebApi(
     suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         val first = request(url, accessToken(forceRefresh = false))
         if (first.first != 401) return@withContext first.unwrap()
-        // Token serverseitig ungültig (z. B. widerrufen) → einmal erneuern und wiederholen.
+        // Token invalid on the server side (e.g. revoked) → renew once and retry.
         request(url, accessToken(forceRefresh = true)).unwrap()
     }
 
@@ -102,8 +102,8 @@ class SpotifyWebApi(
             conn.disconnect()
         }
         if (code == 400 || code == 401) {
-            // Refresh-Token ungültig/widerrufen → neu autorisieren nötig.
-            Log.w(TAG, "Token-Refresh abgelehnt: $text")
+            // Refresh token invalid/revoked → re-authorization required.
+            Log.w(TAG, "Token refresh rejected: $text")
             tokens.clear()
             throw NotAuthorizedException()
         }

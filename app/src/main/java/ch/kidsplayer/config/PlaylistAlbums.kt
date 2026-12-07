@@ -9,8 +9,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Wertet Seiten von `GET /v1/playlists/{id}/items` (Spotify Web API) aus und macht aus den Liedern
- * eine Liste von Album-Kacheln. Reine Funktionen, damit sie ohne Netz testbar sind.
+ * Parses pages of `GET /v1/playlists/{id}/items` (Spotify Web API) and turns the songs into
+ * a list of album tiles. Pure functions so they can be tested without network.
  */
 object PlaylistAlbums {
 
@@ -18,7 +18,7 @@ object PlaylistAlbums {
 
     data class Page(val albums: List<ContentItem>, val next: String?)
 
-    /** Erste Seite der Playlist-Einträge (max. 50 pro Seite). */
+    /** First page of the playlist entries (max. 50 per page). */
     fun firstPageUrl(playlistId: String): String =
         "https://api.spotify.com/v1/playlists/$playlistId/items?limit=50&additional_types=track"
 
@@ -27,7 +27,7 @@ object PlaylistAlbums {
         val entries = root["items"] as? JsonArray ?: JsonArray(emptyList())
         val albums = entries.mapNotNull { entry ->
             val e = entry as? JsonObject ?: return@mapNotNull null
-            // Seit Feb. 2026 heisst das Feld "item", früher "track" – beides akzeptieren.
+            // Since Feb. 2026 the field is called "item", previously "track" – accept both.
             val track = (e["item"] as? JsonObject) ?: (e["track"] as? JsonObject) ?: return@mapNotNull null
             if (track.str("type") != null && track.str("type") != "track") return@mapNotNull null
             val album = track["album"] as? JsonObject ?: return@mapNotNull null
@@ -37,11 +37,11 @@ object PlaylistAlbums {
     }
 
     private fun albumItem(album: JsonObject): ContentItem? {
-        val id = album.str("id") ?: return null // lokale Dateien haben keine Album-ID
+        val id = album.str("id") ?: return null // local files have no album ID
         val uri = album.str("uri") ?: "spotify:album:$id"
         if (!ConfigParser.isValidSpotifyUri(uri)) return null
         val images = (album["images"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-        // Bilder kommen breiteste zuerst; ~300 px reicht für die Kacheln und spart Speicher.
+        // Images come widest first; ~300 px is enough for the tiles and saves memory.
         val cover = images.filter { it.str("url") != null }
             .minByOrNull { kotlin.math.abs(((it["width"] as? JsonPrimitive)?.intOrNull ?: 640) - 300) }
             ?.str("url")
@@ -53,7 +53,7 @@ object PlaylistAlbums {
         )
     }
 
-    /** Alben aus allen Seiten zusammenführen: Reihenfolge des ersten Auftretens, ohne Duplikate. */
+    /** Merges albums from all pages: order of first occurrence, without duplicates. */
     fun merge(pages: List<List<ContentItem>>): List<ContentItem> {
         val seen = HashSet<String>()
         return pages.flatten().filter { seen.add(it.spotifyUri) }

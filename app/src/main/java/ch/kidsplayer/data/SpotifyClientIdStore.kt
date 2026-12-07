@@ -7,12 +7,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Client-ID der Spotify-App aus dem Developer Dashboard. Im Elternbereich einstellbar, damit ein
- * fertiges APK (GitHub-Release) mit der eigenen Spotify-App funktioniert. Ohne Eintrag gilt der
- * Wert aus dem Build (`SPOTIFY_CLIENT_ID` in local.properties).
+ * Client ID of the Spotify app from the Developer Dashboard. Configurable in the parent area so that
+ * a prebuilt APK (GitHub release) works with your own Spotify app. Without an entry, the value from
+ * the build applies (`SPOTIFY_CLIENT_ID` in local.properties).
  *
- * SharedPreferences statt DataStore: Spotify verbindet sich gleich beim Prozessstart und braucht
- * den Wert synchron.
+ * SharedPreferences instead of DataStore: Spotify connects right at process start and needs
+ * the value synchronously.
  */
 class SpotifyClientIdStore(context: Context, private val buildDefault: String) {
     private val prefs = context.getSharedPreferences("spotify_client", Context.MODE_PRIVATE)
@@ -21,7 +21,7 @@ class SpotifyClientIdStore(context: Context, private val buildDefault: String) {
 
     fun get(): String = _value.value
 
-    /** Leer → wieder der Wert aus dem Build (falls vorhanden). */
+    /** Empty → back to the value from the build (if any). */
     fun set(clientId: String) {
         val id = clientId.trim()
         prefs.edit(commit = true) { if (id.isEmpty()) remove(KEY) else putString(KEY, id) }
@@ -29,8 +29,8 @@ class SpotifyClientIdStore(context: Context, private val buildDefault: String) {
     }
 
     /**
-     * Der Build-Wert wird beim ersten Lesen übernommen, damit ein späteres Update auf ein APK ohne
-     * eingebaute Client-ID (GitHub-Release) weiter verbindet.
+     * The build value is persisted on first read so that a later update to an APK without a
+     * built-in client ID (GitHub release) still connects.
      */
     private fun read(): String {
         prefs.getString(KEY, null)?.takeIf { it.isNotBlank() }?.let { return it }

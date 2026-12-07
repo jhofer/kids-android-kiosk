@@ -54,13 +54,13 @@ data class ParentUiState(
     val kiosk: KioskStatus,
     val sleepRemainingMin: Int?,
     val message: String?,
-    /** Heute schon gehörte Minuten (für das Tageslimit). */
+    /** Minutes already listened today (for the daily limit). */
     val usedTodayMin: Int = 0,
-    /** Client-ID der Spotify-App (Developer Dashboard). */
+    /** Client ID of the Spotify app (Developer Dashboard). */
     val spotifyClientId: String = "",
-    /** Nachtsperre gerade aktiv (Kinder sehen den Mond). */
+    /** Night lock currently active (kids see the moon). */
     val nightLockActive: Boolean = false,
-    /** Tageslimit erreicht (Kinder sehen die Sanduhr). */
+    /** Daily limit reached (kids see the hourglass). */
     val timeUp: Boolean = false,
 )
 
@@ -131,7 +131,7 @@ fun ParentScreen(state: ParentUiState, actions: ParentActions) {
                     isError = clientId.isBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                // FlowRow: bei grosser Systemschrift umbrechen statt Buchstaben zu stapeln.
+                // FlowRow: wrap with large system font instead of stacking letters.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { actions.saveSpotifyClientId(clientId) },
@@ -351,7 +351,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-/** Erklärt, warum die Kinder gerade gesperrt sind, und bietet den passenden Ausweg an. */
+/** Explains why the kids are currently locked out and offers the matching way out. */
 @Composable
 private fun LockNotice(state: ParentUiState, actions: ParentActions) {
     if (!state.nightLockActive && !state.timeUp) return

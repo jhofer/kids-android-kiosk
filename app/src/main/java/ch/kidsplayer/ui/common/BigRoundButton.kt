@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Riesiger runder Knopf, Touch-Target immer >= 96dp. */
+/** Huge round button, touch target always >= 96dp. */
 @Composable
 fun BigRoundButton(
     icon: ImageVector,

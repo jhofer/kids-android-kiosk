@@ -1,34 +1,40 @@
-# KidsPlayer – Hinweise für Claude
+# KidsPlayer – notes for Claude
 
-Android-Kiosk-App (Kotlin, Jetpack Compose, Material 3) für Kinder: Spotify-Alben als Kacheln.
-Details zu Aufbau, Einrichtung und Konfiguration: `README.md`.
+Android kiosk app (Kotlin, Jetpack Compose, Material 3) for kids: Spotify albums as tiles.
+Architecture, setup and configuration: `README.md`.
 
-## Arbeitsweise
+## Language
 
-- Antworten und Commit-Messages auf **Deutsch**.
-- **Dokumentation auf Englisch**, alles in `README.md` (keine weiteren Doku-Dateien, keine
-  deutsche Zweitfassung). Ebenso englisch: `NOTICE`, `docs/`, Install-Skripte (Kommentare und
-  Ausgaben), GitHub-Release-Notes. Die App-Oberfläche bleibt Deutsch; in der README deutsche
-  Beschriftungen zitieren und übersetzen, z. B. „Spotify neu autorisieren“ (re-authorize Spotify).
-  Screenshots liegen in `docs/screenshots/`.
-- Direkt auf **`main`** committen und pushen, keine Feature-Branches.
-- Nach jeder Änderung bauen und testen:
+- **Chat replies to the user: German.**
+- **Everything in the repo is English:** code comments, identifiers, log messages, commit
+  messages, documentation, `NOTICE`, `docs/`, install scripts (comments and output), GitHub
+  release notes.
+- **Exception: the app's user interface stays German** (all texts users can see, including the
+  parent area and error/status messages shown there). Tests that compare against those texts keep
+  them German too.
+- Documentation lives in `README.md` only (no extra doc files, no German copy). Quote German UI
+  labels and translate them, e.g. „Spotify neu autorisieren“ (re-authorize Spotify). Screenshots
+  are in `docs/screenshots/`.
+
+## Workflow
+
+- Commit and push directly on **`main`**, no feature branches.
+- Build and test after every change:
   `./gradlew assembleDebug testDebugUnitTest lintDebug`
-- Was sich nicht prüfen lässt (z. B. nur auf echtem Gerät), als `TODO` markieren.
+- Mark anything that can't be verified (e.g. only on a real device) as `TODO`.
 
-## Oberfläche
+## User interface
 
-- **Hoch- und Querformat immer unterstützen.** Jede neue oder geänderte Oberfläche in beiden
-  Ausrichtungen prüfen; im Querformat ist die Höhe knapp (keine hohen Kopfzeilen, Knöpfe lieber
-  seitlich anordnen).
-- Kinder-Oberfläche ohne Text, grosse Knöpfe (≥ 96 dp), Schutz gegen Mehrfachtippen (`ClickThrottle`).
-- Nach UI-Änderungen **Emulator-Screenshots** (hoch und quer) an den Nutzer schicken.
-  Emulator: AVD `kidsplayer34` (API 34); neuere System-Images stürzen auf diesem Rechner ab.
-  Drehen: `adb shell settings put system user_rotation 1` (0 = hoch).
+- **Always support portrait and landscape.** Check every new or changed screen in both
+  orientations; height is tight in landscape (no tall headers, prefer buttons on the side).
+- Kids' UI without text, big buttons (≥ 96 dp), protection against multi-tapping (`ClickThrottle`).
+- After UI changes send **emulator screenshots** (portrait and landscape) to the user.
+  Emulator: AVD `kidsplayer34` (API 34); newer system images crash on this machine.
+  Rotate: `adb shell settings put system user_rotation 1` (0 = portrait).
 
-## Gerät
+## Device
 
-- Testgerät: Huawei P30 Pro (Android 10), Device Owner / Kiosk aktiv.
-- Updates per `adb install -r` – nur mit demselben Debug-Keystore
-  (`%USERPROFILE%\.android\debug.keystore`), sonst lehnt Android das Update ab.
-- adb aus Git Bash: `export MSYS_NO_PATHCONV=1` für Gerätepfade.
+- Test device: Huawei P30 Pro (Android 10), device owner / kiosk active.
+- Updates via `adb install -r` – only with the same debug keystore
+  (`%USERPROFILE%\.android\debug.keystore`), otherwise Android rejects the update.
+- adb from Git Bash: `export MSYS_NO_PATHCONV=1` for device paths.

@@ -28,7 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
-/** Manuelle DI: ein Container pro Prozess. */
+/** Manual DI: one container per process. */
 class AppContainer(val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -59,7 +59,7 @@ class AppContainer(val app: Application) {
         clientId = spotifyClientId::get,
         redirectUri = BuildConfig.SPOTIFY_REDIRECT_URI,
         scope = appScope,
-        // Album zu Ende → nächste Kachel (statt Spotify-Autoplay mit fremden Liedern).
+        // Album finished → next tile (instead of Spotify autoplay with unrelated songs).
         nextContent = { uri ->
             ContentGuard.nextInList(configRepository.state.value.items.map { it.spotifyUri }, uri)
         },
@@ -101,8 +101,8 @@ class KidsPlayerApp : Application() {
         container.bluetooth.start()
         container.focus.start()
         container.shakeToStop.start()
-        // Verbindung zu Spotify halten, solange der Prozess lebt; beim Zurückkehren in den
-        // Vordergrund sicherstellen, dass sie steht (connect() ist idempotent).
+        // Keep the Spotify connection alive as long as the process lives; when returning to the
+        // foreground, make sure it is up (connect() is idempotent).
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = container.musicPlayer.connect()
         })

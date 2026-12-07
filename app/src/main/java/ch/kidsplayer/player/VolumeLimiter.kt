@@ -7,18 +7,18 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 
-/** Reine Rechenlogik der Lautstärkebegrenzung (ohne Android, testbar). */
+/** Pure calculation logic of the volume limit (no Android, testable). */
 object VolumeLimit {
-    /** Höchster erlaubter Lautstärke-Index für [percent] % von [maxIndex]. */
+    /** Highest allowed volume index for [percent] % of [maxIndex]. */
     fun allowedMaxIndex(maxIndex: Int, percent: Int): Int {
         if (maxIndex <= 0) return 0
         val p = percent.coerceIn(0, 100)
         if (p == 0) return 0
-        // Abrunden, aber mindestens Stufe 1 – sonst wäre z. B. 5 % bei 15 Stufen stumm.
+        // Round down, but at least step 1 – otherwise e.g. 5 % with 15 steps would be muted.
         return (maxIndex * p / 100).coerceIn(1, maxIndex)
     }
 
-    /** Neuer Index, falls [current] zu laut ist; sonst null (nichts zu tun). */
+    /** New index if [current] is too loud; otherwise null (nothing to do). */
     fun clampOrNull(current: Int, maxIndex: Int, percent: Int): Int? {
         val allowed = allowedMaxIndex(maxIndex, percent)
         return if (current > allowed) allowed else null
@@ -26,8 +26,8 @@ object VolumeLimit {
 }
 
 /**
- * Setzt die maximale Lautstärke (STREAM_MUSIC) per AudioManager durch:
- * beobachtet Lautstärkeänderungen (Hardware-Tasten, Spotify) und regelt sofort zurück.
+ * Enforces the maximum volume (STREAM_MUSIC) via AudioManager:
+ * observes volume changes (hardware keys, Spotify) and immediately turns it back down.
  */
 class VolumeEnforcer(context: Context) {
     private val appContext = context.applicationContext

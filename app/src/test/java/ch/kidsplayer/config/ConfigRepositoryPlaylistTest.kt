@@ -49,7 +49,7 @@ class ConfigRepositoryPlaylistTest {
     fun `cached albums survive a failing refresh and are reported`() = runTest {
         repo { listOf(album("Aaaaaaaaaa")) }.apply { loadLocal(); refreshPlaylists() }
 
-        // Neuer Prozess: Album-Cache von Platte, Web API schlägt fehl.
+        // New process: album cache from disk, Web API fails.
         val r = repo { throw IOException("HTTP 403") }
         r.loadLocal()
         assertEquals(listOf("fix", "album-Aaaaaaaaaa"), r.state.value.items.map { it.id })
