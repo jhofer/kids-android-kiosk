@@ -30,7 +30,15 @@ data class PlayerUiState(
     val repeatOne: Boolean = false,
     /** Technischer Grund (nur für den Elternbereich, nie für Kinder). */
     val problem: String? = null,
-)
+    /**
+     * Spotify spielt etwas, das nicht die Kinder gestartet haben – meist ein anderes Gerät mit
+     * demselben Konto (Spotify Connect). Dann nicht eingreifen, nicht zählen, nicht pausieren.
+     */
+    val elsewhere: Boolean = false,
+) {
+    /** Musik der Kinder läuft gerade (verbunden, nicht pausiert, nicht von anderswo). */
+    val kidsPlaying: Boolean get() = connection == ConnectionStatus.CONNECTED && !isPaused && !elsewhere
+}
 
 /** Abstraktion über die Musikquelle, damit UI und Tests nicht direkt am Spotify-SDK hängen. */
 interface MusicPlayer {

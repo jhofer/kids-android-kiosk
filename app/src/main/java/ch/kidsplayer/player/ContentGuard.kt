@@ -9,10 +9,17 @@ package ch.kidsplayer.player
  * Erkennung: bei Alben gehört jedes Lied zum Album; bei Playlists meldet Spotify den Kontext-Typ
  * "music_autoplay" (die Kontext-URI bleibt dabei gleich – auf dem P30 Pro beobachtet) oder einen
  * anderen Kontext.
+ *
+ * Spotify meldet auch, was auf anderen Geräten mit demselben Konto läuft (Spotify Connect). War die
+ * Musik länger als [releaseMs] pausiert und läuft danach etwas weiter, ohne dass die App es
+ * gestartet hat ([onPlay]/[onResume]), ist das nicht mehr die Musik der Kinder: Der Wächter gibt
+ * frei ([released]) statt die Wiedergabe mit der nächsten Kachel zurückzuholen.
  */
 class ContentGuard(
     /** Nach einer neuen Wahl kommen noch Ereignisse vom alten Stand – nicht werten. */
     private val graceMs: Long = 4_000,
+    /** So lange pausiert, und danach Fremdes → gehört nicht mehr den Kindern. */
+    private val releaseMs: Long = 30_000,
 ) {
     enum class Action { NONE, FINISHED }
 
@@ -23,9 +30,25 @@ class ContentGuard(
     var graceUntil = Long.MIN_VALUE
         private set
 
+    /** Wiedergabe gehört nicht (mehr) den Kindern – nichts tun, bis die App wieder startet. */
+    var released = false
+        private set
+
+    private var pausedSince: Long? = null
+
     fun onPlay(uri: String, now: Long) {
         contextUri = uri
         graceUntil = now + graceMs
+        released = false
+        pausedSince = null
+    }
+
+    /** Die App setzt die Wiedergabe fort (Play-Knopf der Kinder): wieder zuständig. */
+    fun onResume(now: Long) {
+        if (contextUri == null) return
+        released = false
+        pausedSince = null
+        graceUntil = maxOf(graceUntil, now + graceMs)
     }
 
     /**
@@ -40,7 +63,15 @@ class ContentGuard(
         autoplay: Boolean = false,
     ): Action {
         val ctx = contextUri ?: return Action.NONE
-        if (paused || now < graceUntil) return Action.NONE
+        if (now < graceUntil) return Action.NONE
+        if (paused) {
+            if (pausedSince == null) pausedSince = now
+            return Action.NONE
+        }
+        val since = pausedSince
+        pausedSince = null
+        if (since != null && now - since >= releaseMs) released = true
+        if (released) return Action.NONE
         val foreign = if (ctx.startsWith(ALBUM_PREFIX)) {
             trackAlbumUri != null && trackAlbumUri != ctx
         } else {

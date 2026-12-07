@@ -66,7 +66,7 @@ class ShakeToStop(
     fun start() {
         if (accel == null) return
         scope.launch {
-            val playing = player.state.map { it.connection == ConnectionStatus.CONNECTED && !it.isPaused }
+            val playing = player.state.map { it.kidsPlaying }
             combine(enabled, playing) { on, p -> on && p }.distinctUntilChanged().collect { listen(it) }
         }
     }

@@ -64,6 +64,47 @@ class ContentGuardTest {
     }
 
     @Test
+    fun `short pause does not release the guard`() {
+        val g = ContentGuard()
+        g.onPlay(album, 0)
+        g.onState(10_000, album, album, true)
+        assertEquals(Action.FINISHED, g.onState(15_000, other, "spotify:station:x", false))
+        assertEquals(false, g.released)
+    }
+
+    @Test
+    fun `music started elsewhere after a long pause is left alone`() {
+        val g = ContentGuard()
+        g.onPlay(album, 0)
+        g.onState(10_000, album, album, true)
+        assertEquals(Action.NONE, g.onState(10_000 + 60_000, other, "spotify:playlist:PARENT", false))
+        assertEquals(true, g.released)
+        assertEquals(Action.NONE, g.onState(200_000, "spotify:album:Q", "spotify:album:Q", false))
+    }
+
+    @Test
+    fun `resume from the app takes over again`() {
+        val g = ContentGuard()
+        g.onPlay(album, 0)
+        g.onState(10_000, album, album, true)
+        g.onResume(300_000)
+        assertEquals(Action.NONE, g.onState(305_000, album, album, false))
+        assertEquals(false, g.released)
+        assertEquals(Action.FINISHED, g.onState(900_000, other, "spotify:station:x", false))
+    }
+
+    @Test
+    fun `a new tile takes over again`() {
+        val g = ContentGuard()
+        g.onPlay(album, 0)
+        g.onState(10_000, album, album, true)
+        g.onState(100_000, other, null, false)
+        assertEquals(true, g.released)
+        g.onPlay(playlist, 200_000)
+        assertEquals(false, g.released)
+    }
+
+    @Test
     fun `next tile follows, after the last tile the first`() {
         val list = listOf("a", "b", "c")
         assertEquals("b", ContentGuard.nextInList(list, "a"))

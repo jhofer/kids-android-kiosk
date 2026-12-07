@@ -127,7 +127,7 @@ class FocusController(
         val ps = player.state.value
         val snap = PlaybackSnapshot(
             trackUri = ps.trackUri,
-            playing = ps.connection == ConnectionStatus.CONNECTED && !ps.isPaused,
+            playing = ps.kidsPlaying,
             positionMs = ps.positionMs,
             positionAtMs = ps.positionAtMs,
         )

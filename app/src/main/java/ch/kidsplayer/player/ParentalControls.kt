@@ -101,7 +101,7 @@ class ParentalControls(
     private fun trackUsage() {
         val nowMs = elapsed()
         val ps = player.state.value
-        val playing = ps.connection == ConnectionStatus.CONNECTED && !ps.isPaused
+        val playing = ps.kidsPlaying
         val last = lastTickMs
         if (usageLoaded && last != null && wasPlaying) {
             // Begrenzen: lange Lücken (z. B. Prozess eingefroren) nicht voll anrechnen.

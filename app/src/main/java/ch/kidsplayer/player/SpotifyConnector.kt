@@ -229,7 +229,13 @@ class SpotifyConnector(
             mainHandler.postDelayed(recheckContent, contentGuard.graceUntil - now + 200)
             return
         }
-        when (contentGuard.onState(now, trackAlbumUri, playerContextUri, paused, playerContextAutoplay)) {
+        val action = contentGuard.onState(now, trackAlbumUri, playerContextUri, paused, playerContextAutoplay)
+        val elsewhere = contentGuard.released && !paused
+        if (elsewhere != _state.value.elsewhere) {
+            Log.i(TAG, if (elsewhere) "Spotify spielt anderswo (nicht für die Kinder) – greife nicht ein" else "Wiedergabe wieder für die Kinder")
+            _state.update { it.copy(elsewhere = elsewhere) }
+        }
+        when (action) {
             ContentGuard.Action.NONE -> Unit
             ContentGuard.Action.FINISHED -> contentGuard.contextUri?.let {
                 val next = nextContent(it)
@@ -255,7 +261,7 @@ class SpotifyConnector(
         _state.update { it.copy(cover = null) }
         lastImageUri = null
         contentGuard.onPlay(uri, android.os.SystemClock.elapsedRealtime())
-        _state.update { it.copy(contextUri = uri) }
+        _state.update { it.copy(contextUri = uri, elsewhere = false) }
         val call = if (fromStart) r.playerApi.skipToIndex(uri, 0) else r.playerApi.play(uri)
         call.setErrorCallback { t -> Log.w(TAG, "play($uri) fehlgeschlagen", t) }
         // Neue Auswahl startet ohne Dauerschleife – sonst liefe unbemerkt das erste Lied endlos.
@@ -263,11 +269,16 @@ class SpotifyConnector(
     }
 
     override fun pause() {
+        // Läuft die Musik auf einem anderen Gerät, gehört sie nicht den Kindern – nicht anhalten.
+        if (_state.value.elsewhere) return
         connected?.playerApi?.pause()
     }
 
     override fun resume() {
-        connected?.playerApi?.resume()
+        val r = connected ?: return
+        contentGuard.onResume(android.os.SystemClock.elapsedRealtime())
+        _state.update { it.copy(elsewhere = false) }
+        r.playerApi.resume()
     }
 
     override fun togglePause() {
