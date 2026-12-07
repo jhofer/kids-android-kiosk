@@ -297,8 +297,18 @@ class SpotifyConnector(
             .setErrorCallback { t -> Log.w(TAG, "setRepeat failed", t) }
     }
 
+    /**
+     * Spotify's skipPrevious only restarts the current song once it has played for a few seconds;
+     * kids expect the previous song. So jump to the start first – then skipPrevious always goes back.
+     */
     override fun previous() {
-        connected?.playerApi?.skipPrevious()
+        val api = connected?.playerApi ?: return
+        api.seekTo(0)
+            .setResultCallback { api.skipPrevious() }
+            .setErrorCallback { t ->
+                Log.w(TAG, "seekTo failed", t)
+                api.skipPrevious()
+            }
     }
 
     private companion object {
