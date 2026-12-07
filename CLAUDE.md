@@ -6,6 +6,11 @@ Details zu Aufbau, Einrichtung und Konfiguration: `README.md`.
 ## Arbeitsweise
 
 - Antworten und Commit-Messages auf **Deutsch**.
+- **Dokumentation auf Englisch**, alles in `README.md` (keine weiteren Doku-Dateien, keine
+  deutsche Zweitfassung). Ebenso englisch: `NOTICE`, `docs/`, Install-Skripte (Kommentare und
+  Ausgaben), GitHub-Release-Notes. Die App-Oberfläche bleibt Deutsch; in der README deutsche
+  Beschriftungen zitieren und übersetzen, z. B. „Spotify neu autorisieren“ (re-authorize Spotify).
+  Screenshots liegen in `docs/screenshots/`.
 - Direkt auf **`main`** committen und pushen, keine Feature-Branches.
 - Nach jeder Änderung bauen und testen:
   `./gradlew assembleDebug testDebugUnitTest lintDebug`

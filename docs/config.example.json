@@ -2,28 +2,28 @@
   "version": 1,
   "items": [
     {
-      "id": "lieblingslieder",
-      "title": "Lieblingslieder",
-      "spotifyUri": "spotify:playlist:ErsetzeMitPlaylistId01",
-      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/lieblingslieder.jpg",
+      "id": "favourites",
+      "title": "Favourite songs",
+      "spotifyUri": "spotify:playlist:ReplaceWithPlaylistId1",
+      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/favourites.jpg",
       "color": "#FFC86B"
     },
     {
-      "id": "hoerspiel-drache",
-      "title": "Der kleine Drache",
-      "spotifyUri": "spotify:album:ErsetzeMitAlbumId00001",
-      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/drache.jpg",
+      "id": "audiobook-dragon",
+      "title": "The Little Dragon",
+      "spotifyUri": "spotify:album:ReplaceWithAlbumId0001",
+      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/dragon.jpg",
       "color": "#8FD9B6"
     },
     {
-      "id": "einschlaflied",
-      "title": "Einschlaflied",
-      "spotifyUri": "spotify:track:ErsetzeMitTrackId00001",
-      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/mond.jpg",
+      "id": "lullaby",
+      "title": "Lullaby",
+      "spotifyUri": "spotify:track:ReplaceWithTrackId0001",
+      "coverUrl": "https://example.blob.core.windows.net/kidsplayer/moon.jpg",
       "color": "#B9A7F2"
     }
   ],
   "playlistAlbums": [
-    "https://open.spotify.com/playlist/ErsetzeMitPlaylistId02"
+    "https://open.spotify.com/playlist/ReplaceWithPlaylistId2"
   ]
 }

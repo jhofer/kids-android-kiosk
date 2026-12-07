@@ -60,7 +60,7 @@ android {
     }
 
     // Release-Signatur: eigener Keystore aus local.properties/Umgebung, sonst der Debug-Keystore.
-    // Wichtig: Updates im Kiosk gehen nur mit demselben Schlüssel (siehe README, "Updates").
+    // Wichtig: Updates im Kiosk gehen nur mit demselben Schlüssel (siehe README, "Updates via USB").
     val releaseStore = localProp("RELEASE_STORE_FILE")
     signingConfigs {
         if (releaseStore.isNotEmpty()) {
