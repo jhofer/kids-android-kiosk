@@ -14,6 +14,8 @@ package ch.kidsplayer.player
  * Musik länger als [releaseMs] pausiert und läuft danach etwas weiter, ohne dass die App es
  * gestartet hat ([onPlay]/[onResume]), ist das nicht mehr die Musik der Kinder: Der Wächter gibt
  * frei ([released]) statt die Wiedergabe mit der nächsten Kachel zurückzuholen.
+ * TODO(Gerät): Übernimmt ein anderes Gerät, während die Kinder-Musik noch läuft (ohne Pause),
+ * greift diese Regel nicht – prüfen, was Spotify dann meldet.
  */
 class ContentGuard(
     /** Nach einer neuen Wahl kommen noch Ereignisse vom alten Stand – nicht werten. */
